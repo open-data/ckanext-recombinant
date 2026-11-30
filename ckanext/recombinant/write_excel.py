@@ -40,7 +40,7 @@ from flask_babel import force_locale
 from datetime import datetime
 from decimal import Decimal
 
-SHEET_PROTECTION = True
+SHEET_PROTECTION = False  # DEV
 DEFAULT_TEMPLATE_VERSION = 3
 
 HEADER_ROW, HEADER_HEIGHT = 1, 27
@@ -53,7 +53,7 @@ EXAMPLE_ROW, DEFAULT_EXAMPLE_HEIGHT = 5, 15
 EXAMPLE_MERGE = 'A5:B5'
 FREEZE_PANES = 'C5'
 DATA_FIRST_ROW, DEFAULT_DATA_HEIGHT = 6, 24
-DEFAULT_DATA_NUM_ROWS = 2000
+DEFAULT_DATA_NUM_RECORDS = 2000
 RSTATUS_COL, RSTATUS_COL_NUM = 'A', 1
 RSTATUS_WIDTH = 1
 RPAD_COL, RPAD_COL_NUM = 'B', 2
@@ -130,6 +130,114 @@ REF_PAPER_STYLE = {
 TYPE_HERE_STYLE = {
     'Font': {'bold': True, 'size': 16}}
 DEFAULT_HYPERLINK_COLOR = 'FF0563C1'
+
+
+def cell_layout(field_num: int, record_num: int,
+                vertical_layout: bool = False) -> Tuple[int, int]:
+    """
+    Return the worksheet coordinates for a data cell.
+
+    Resolves the physical row and column for a cell based on the
+    field and record indices, supporting both horizontal and vertical
+    template layouts.
+    """
+    if vertical_layout:
+        return (
+            DATA_FIRST_ROW + field_num,
+            DATA_FIRST_COL_NUM + record_num,
+        )
+    return (
+        DATA_FIRST_ROW + record_num,
+        DATA_FIRST_COL_NUM + field_num,
+    )
+
+
+def field_position(field_num: int,
+                   vertical_layout: bool = False) -> Tuple[int, int]:
+    """
+    Return the worksheet coordinates for a field's label.
+
+    Resolves the physical row and column used to display a field's
+    heading or label based on the template layout.
+    """
+    if vertical_layout:
+        return DATA_FIRST_ROW + field_num, RPAD_COL_NUM
+    return CHEADINGS_ROW, DATA_FIRST_COL_NUM + field_num
+
+
+def record_status_cell(record_num: int,
+                       vertical_layout: bool = False) -> Tuple[int, int]:
+    """
+    Return the worksheet coordinates for a record's status cell.
+
+    Resolves the physical row and column for the status indicator
+    associated with a record, based on the template layout.
+    """
+    if vertical_layout:
+        return CSTATUS_ROW, DATA_FIRST_COL_NUM + record_num
+    return DATA_FIRST_ROW + record_num, RSTATUS_COL_NUM
+
+
+def record_validation_range(field_num: int, data_num_records: int,
+                            vertical_layout: bool = False) -> str:
+    """
+    Return the worksheet range used for a field's data validation.
+
+    Calculates the range of data cells belonging to a field,
+    accounting for the template layout. The range spans the configured
+    number of records in the direction in which records are arranged.
+    """
+    if vertical_layout:
+        row = DATA_FIRST_ROW + field_num
+        col1 = DATA_FIRST_COL_NUM
+        colN = col1 + data_num_records - 1
+        return f'{get_column_letter(col1)}{row}:{get_column_letter(colN)}{row}'
+    col = DATA_FIRST_COL_NUM + field_num
+    row1 = DATA_FIRST_ROW
+    rowN = row1 + data_num_records - 1
+    return f'{get_column_letter(col)}{row1}:{get_column_letter(col)}{rowN}'
+
+
+def data_end_column(chromo: RecombinantChromoDict,
+                    data_num_records: int) -> Tuple[str, int]:
+    """
+    Return the final column letter and number of the template's data area.
+    """
+    if chromo['excel_vertical']:
+        num = DATA_FIRST_COL_NUM + data_num_records - 1
+        return get_column_letter(num), num
+    num = DATA_FIRST_COL_NUM + len(list(template_cols_fields(chromo))) - 1
+    return get_column_letter(num), num
+
+
+def field_cell_ref(sheet_name: str, field_num: int,
+                   vertical_layout: bool = False) -> str:
+    """
+    Return the Excel string reference to a cell.
+    """
+    row, col = cell_layout(field_num, 0, vertical_layout)
+    if vertical_layout:
+        return "'{sheet}'!{{num}}{row}".format(
+            sheet=sheet_name, row=row)
+    return "'{sheet}'!{col}{{num}}".format(
+        sheet=sheet_name, col=get_column_letter(col))
+
+
+def field_range_ref(sheet_name: str, field_num: int,
+                    vertical_layout: bool = False) -> str:
+    """
+    Return the Excel string reference to a cell range.
+    """
+    row, col = cell_layout(field_num, 0, vertical_layout)
+    if vertical_layout:
+        return "'{sheet}'!{col1}{row}:{{num}}{row}".format(
+            sheet=sheet_name,
+            col1=get_column_letter(DATA_FIRST_COL_NUM),
+            row=row)
+    return "'{sheet}'!{col}{row1}:{col}{{num}}".format(
+        sheet=sheet_name,
+        col=get_column_letter(col),
+        row1=DATA_FIRST_ROW)
 
 
 def excel_template(dataset_type: str,
@@ -222,21 +330,22 @@ def append_data(book: Workbook,
         # make RPAD column wider to use for record _id values
         sheet.column_dimensions[RPAD_COL].width = REF_KEY_WIDTH
 
-    current_row = DATA_FIRST_ROW
-    for record in record_data:
+    for record_num, record in enumerate(record_data):
         if edit_using__id:
+            _rownum, _colnum = cell_layout(0, record_num, chromo['excel_vertical'])
             _id_cell = cast(Cell, sheet.cell(
-                row=current_row, column=RPAD_COL_NUM))
+                row=_rownum, column=_colnum))
             _id_cell.value = record['_id']
             _id_cell.style = 'reco__id'
             _id_cell.alignment = Alignment(wrap_text=True, vertical='bottom')
-        for col_num, field in template_cols_fields(chromo):
+        for field_num, field in template_cols_fields(chromo):
             if field['datastore_id'] not in record:
                 raise RecombinantFieldError(field['datastore_id'])
+            _rownum, _colnum = cell_layout(field_num, record_num, chromo['excel_vertical'])
+            _rownum = _rownum + 1 if edit_using__id else _rownum
             item = datastore_type_format(
                 record[field['datastore_id']], field['datastore_type'])
-            cast(Cell, sheet.cell(row=current_row, column=col_num)).value = item
-        current_row += 1
+            cast(Cell, sheet.cell(row=_rownum, column=_colnum)).value = item
 
     return book
 
@@ -427,9 +536,11 @@ def _populate_excel_sheet(book: Workbook,
 
     cranges = {}
     if edit_using__id and edit_rows is not None:
-        data_num_rows = edit_rows
+        data_num_records = edit_rows
     else:
-        data_num_rows = chromo.get('excel_data_num_rows', DEFAULT_DATA_NUM_ROWS)
+        data_num_records = chromo.get('excel_data_num_rows',
+                                      chromo.get('excel_data_num_records',
+                                                 DEFAULT_DATA_NUM_RECORDS))
 
     required_style = dict(
         dict(DEFAULT_EDGE_STYLE, **geno.get('excel_edge_style', {})),
@@ -445,7 +556,7 @@ def _populate_excel_sheet(book: Workbook,
         DEFAULT_EXAMPLE_STYLE, **geno.get('excel_example_style', {}))
 
     # create rows so we can set all heights
-    for i in range(1, DATA_FIRST_ROW + data_num_rows):
+    for i in range(1, DATA_FIRST_ROW + data_num_records):
         cast(Cell, sheet.cell(row=i, column=1)).value = None
 
     if edit_using__id:
@@ -454,10 +565,10 @@ def _populate_excel_sheet(book: Workbook,
         _id_label = _edit_field['label']
         fill_cell(
             sheet,
-            CHEADINGS_ROW,
-            RPAD_COL_NUM,
-            _(_id_label),
-            'reco_cheading')
+            row=CHEADINGS_ROW,
+            col=RPAD_COL_NUM,
+            value=_(_id_label),
+            style='reco_cheading')
         _id_cell = cast(Cell, sheet.cell(row=CHEADINGS_ROW, column=RPAD_COL_NUM))
         _id_cell.hyperlink = '#reference!{colA}{row1}:{colZ}{rowN}'.format(
             colA=REF_FIELD_NUM_COL,
@@ -465,17 +576,20 @@ def _populate_excel_sheet(book: Workbook,
             colZ=REF_VALUE_COL,
             rowN=REF_FIRST_ROW + 4)
         _append_field_ref_rows(refs, _edit_field, link="#'{sheet}'!{col}{row}".format(
-            sheet=sheet.title, col=RPAD_COL, row=CHEADINGS_ROW))
+            sheet=sheet.title, col=RPAD_COL, row=DATA_FIRST_ROW))
     else:
-        sheet.merge_cells(EXAMPLE_MERGE)
-        fill_cell(sheet, EXAMPLE_ROW, 1, _('e.g.'), 'reco_example')
+        example_col = 2
+        if not chromo['excel_vertical']:
+            sheet.merge_cells(EXAMPLE_MERGE)
+            example_col = 1
+        fill_cell(sheet, EXAMPLE_ROW, example_col, _('e.g.'), 'reco_example')
 
         fill_cell(
             sheet,
             DATA_FIRST_ROW,
             RPAD_COL_NUM,
             '=IF(r{rnum}!{col}{row},"","▶")'.format(
-                rnum=resource_num,
+                rnum=0,
                 col=RPAD_COL,
                 row=DATA_FIRST_ROW),
             TYPE_HERE_STYLE)
@@ -513,7 +627,8 @@ def _populate_excel_sheet(book: Workbook,
         chromo['resource_name'], org_name=org.get('name', None) if org else None)
     col_letter = 'C'
 
-    for col_num, field in template_cols_fields(chromo):
+    for field_num, field in template_cols_fields(chromo):
+        field_row, field_col = field_position(field_num, chromo['excel_vertical'])
         field_heading = recombinant_language_text(
             field.get('excel_heading', field['label'])).strip()
         # type_ignore_reason: incomplete typing
@@ -530,41 +645,79 @@ def _populate_excel_sheet(book: Workbook,
                     **geno.get('excel_column_heading_style', {})),
                 **field['excel_column_heading_style'])
             apply_style(cast(Cell, sheet.cell(
-                row=HEADER_ROW, column=col_num)), col_heading_style)
+                row=HEADER_ROW, column=field_col)), col_heading_style)
             apply_style(cast(Cell, sheet.cell(
-                row=CSTATUS_ROW, column=col_num)), col_heading_style)
+                row=CSTATUS_ROW, column=field_col)), col_heading_style)
 
         fill_cell(
             sheet,
-            CHEADINGS_ROW,
-            col_num,
+            field_row,
+            field_col,
             field_heading,
             col_heading_style)
 
         reference_row1 = len(refs) + REF_FIRST_ROW
 
         # match against db columns
+        code_row = field_row
+        code_col = field_col
+        if chromo['excel_vertical']:
+            code_row = CODE_ROW
+            code_col = field_col
         cast(Cell, sheet.cell(
-            row=CODE_ROW, column=col_num)).value = field['datastore_id']
+            row=code_row, column=code_col)).value = field['datastore_id']
 
+        example_row, example_col = EXAMPLE_ROW, field_col
+        if chromo['excel_vertical']:
+            example_row, example_col = field_row, RPAD_COL_NUM
         example = chromo['examples']['record'].get(field['datastore_id'], '')
         fill_cell(
             sheet,
-            EXAMPLE_ROW,
-            col_num,
+            example_row,
+            example_col,
             ','.join(example) if isinstance(example, list) else example,
             'reco_example')
 
-        col_letter = get_column_letter(col_num)
+        col_letter = get_column_letter(field_col)
 
         # jump to first error/required cell in column
+        status_row = CSTATUS_ROW
+        status_col = DATA_FIRST_COL_NUM + field_num
+        status_ref = f'{get_column_letter(status_col)}{status_row}'
+        formula = (
+            '=IF(\'e{rnum}\'!{status_ref}>0,'
+            'HYPERLINK("#"&ADDRESS(\'e{rnum}\'!{status_ref},'
+            '{target_col},4),""),'
+            'IF(\'r{rnum}\'!{status_ref}>0,'
+            'HYPERLINK("#"&ADDRESS(\'r{rnum}\'!{status_ref},'
+            '{target_col},4),""),""))'
+        ).format(
+            rnum=resource_num,
+            status_ref=status_ref,
+            target_col=status_col
+        )
+        if chromo['excel_vertical']:
+            status_row = DATA_FIRST_ROW + field_num
+            status_col = RSTATUS_COL_NUM
+            target_row = status_row
+            status_ref = f'A{status_row}'
+            formula = (
+                '=IF(\'e{rnum}\'!{status_ref}>0,'
+                'HYPERLINK("#"&ADDRESS({target_row},'
+                '\'e{rnum}\'!{status_ref},4),""),'
+                'IF(\'r{rnum}\'!{status_ref}>0,'
+                'HYPERLINK("#"&ADDRESS({target_row},'
+                '\'r{rnum}\'!{status_ref},4),""),""))'
+            ).format(
+                rnum=resource_num,
+                status_ref=status_ref,
+                target_row=target_row
+            )
         fill_cell(
             sheet,
-            CSTATUS_ROW,
-            col_num,
-            '=IF(e{rnum}!{col}{row}>0,HYPERLINK("#{col}"&e{rnum}!{col}{row},"")'
-            ',IF(r{rnum}!{col}{row}>0,HYPERLINK("#{col}"&r{rnum}!{col}{row},""),""))'
-            .format(rnum=resource_num, col=col_letter, row=CSTATUS_ROW),
+            status_row,
+            status_col,
+            formula,
             col_heading_style)
 
         col = sheet.column_dimensions[col_letter]
@@ -573,27 +726,26 @@ def _populate_excel_sheet(book: Workbook,
         else:
             col.width = max(estimate_width(field_heading), CHEADINGS_MIN_WIDTH)
 
-        validation_range = '{col}{row1}:{col}{rowN}'.format(
-            col=col_letter,
-            row1=DATA_FIRST_ROW,
-            rowN=DATA_FIRST_ROW + data_num_rows - 1)
+        validation_range = record_validation_range(field_num, data_num_records,
+                                                   chromo['excel_vertical'])
 
         xl_format = datastore_type[field['datastore_type']].xl_format
         alignment = Alignment(wrap_text=True)
         col_style = NamedStyle(
-            name='reco_{0}{1}'.format(resource_num, col_letter),
+            name='reco_{0}{1}'.format(field_row, col_letter),
             number_format=xl_format,
             alignment=alignment,
             protection=Protection(locked=False))
         book.add_named_style(col_style)
-        for (c,) in sheet[validation_range]:
-            c.style = col_style.name
-        ex_cell: Cell = cast(Cell, sheet.cell(row=EXAMPLE_ROW, column=col_num))
+        for row in sheet[validation_range]:
+            for c in row:
+                c.style = col_style.name
+        ex_cell: Cell = cast(Cell, sheet.cell(row=EXAMPLE_ROW, column=field_col))
         ex_cell.number_format = xl_format
         ex_cell.alignment = alignment
 
         _append_field_ref_rows(refs, field, "#'{sheet}'!{col}{row}".format(
-            sheet=sheet.title, col=col_letter, row=CHEADINGS_ROW))
+            sheet=sheet.title, col=col_letter, row=field_row))
 
         org_specifc_fields = chromo.get('org_specific_fields', [])
 
@@ -658,7 +810,7 @@ def _populate_excel_sheet(book: Workbook,
                 sheet.add_data_validation(v)
                 v.add(validation_range)
 
-        _cell = cast(Cell, sheet.cell(row=CHEADINGS_ROW, column=col_num))
+        _cell = cast(Cell, sheet.cell(row=field_row, column=field_col))
         _cell.hyperlink = (
             '#reference!{colA}{row1}:{colZ}{rowN}'.format(
                 colA=REF_FIELD_NUM_COL,
@@ -668,28 +820,57 @@ def _populate_excel_sheet(book: Workbook,
 
     _add_conditional_formatting(
         sheet,
-        col_letter,
+        chromo,
         resource_num,
         error_style,
         required_style,
-        data_num_rows)
+        data_num_records)
 
     sheet.row_dimensions[HEADER_ROW].height = HEADER_HEIGHT
     sheet.row_dimensions[CODE_ROW].hidden = True
     sheet.row_dimensions[CSTATUS_ROW].height = CSTATUS_HEIGHT
     sheet.row_dimensions[EXAMPLE_ROW].height = chromo.get(
         'excel_example_height', DEFAULT_EXAMPLE_HEIGHT)
-    for i in range(DATA_FIRST_ROW, DATA_FIRST_ROW + data_num_rows):
+    for record_num in range(data_num_records):
         sheet.row_dimensions[i].height = chromo.get(
             'excel_data_height', DEFAULT_DATA_HEIGHT)
 
+        status_row, status_col = record_status_cell(record_num,
+                                                    chromo['excel_vertical'])
+
         # jump to first error/required cell in row
-        cast(Cell, sheet.cell(row=i, column=RSTATUS_COL_NUM)).value = (
-            '=IF(e{rnum}!{col}{row}>0,'
-            'HYPERLINK("#"&ADDRESS({row},e{rnum}!{col}{row}),""),'
-            'IF(r{rnum}!{col}{row}>0,'
-            'HYPERLINK("#"&ADDRESS({row},r{rnum}!{col}{row}),""),""))'
-            .format(rnum=resource_num, col=RSTATUS_COL, row=i))
+        record_row = DATA_FIRST_ROW + record_num
+        status_ref = f'A{record_row}'
+        formula = (
+            '=IF(\'e{rnum}\'!{status_ref}>0,'
+            'HYPERLINK("#"&ADDRESS({record_row},'
+            '\'e{rnum}\'!{status_ref},4),""),'
+            'IF(\'r{rnum}\'!{status_ref}>0,'
+            'HYPERLINK("#"&ADDRESS({record_row},'
+            '\'r{rnum}\'!{status_ref},4),""),""))'
+        ).format(
+            rnum=resource_num,
+            status_ref=status_ref,
+            record_row=record_row
+        )
+        if chromo['excel_vertical']:
+            record_col = DATA_FIRST_COL_NUM + record_num
+            status_ref = f'{get_column_letter(record_col)}{CSTATUS_ROW}'
+            formula = (
+                '=IF(e{rnum}!{status_ref}>0,'
+                'HYPERLINK("#"&ADDRESS(e{rnum}!{status_ref},'
+                '{record_col},4),""),'
+                'IF(r{rnum}!{status_ref}>0,'
+                'HYPERLINK("#"&ADDRESS(r{rnum}!{status_ref},'
+                '{record_col},4),""),""))'
+            ).format(
+                rnum=resource_num,
+                status_ref=status_ref,
+                record_col=record_col
+            )
+        cast(Cell, sheet.cell(row=status_row, column=status_col)).value = (
+            formula
+        )
 
     sheet.column_dimensions[RSTATUS_COL].width = RSTATUS_WIDTH
     sheet.column_dimensions[RPAD_COL].width = RPAD_WIDTH
@@ -960,18 +1141,31 @@ def _populate_excel_e_sheet(sheet: Worksheet,
                             chromo: RecombinantChromoDict,
                             cranges: Dict[str, Any]):
     """
-    Populate the "error" calculation excel worksheet
+    Populate the "error" calculation excel worksheet.
 
-    The 'A' column is the sum of all following columns.
-    The 4th row is the sum of all rows below.
+    Horizontal:
+        Column A: record error status
+        Row 4: per-field error status
 
-    Other cells are 1 for error, 0 or blank for no error or no value
+    Vertical:
+        Row 4: record error status
+        Column A: per-field error status
+
+    Other cells are 1 for errors, 0 or blank for no errors or no value
     in the corresponding cell on the data entry sheet.
     """
     col = None
-    data_num_rows = chromo.get('excel_data_num_rows', DEFAULT_DATA_NUM_ROWS)
-
-    for col_num, field in template_cols_fields(chromo):
+    last_error_field_num = None
+    data_num_records = chromo.get('excel_data_num_rows',
+                                  chromo.get('excel_data_num_records',
+                                             DEFAULT_DATA_NUM_RECORDS))
+    fields = list(template_cols_fields(chromo))
+    field_nums = {
+        field['datastore_id']: field_num
+        for field_num, field in fields
+    }
+    for field_num, field in fields:
+        cell_row, cell_col = cell_layout(field_num, 0, chromo['excel_vertical'])
         pk_field = field['datastore_id'] in chromo['datastore_primary_key']
 
         crange = cranges.get(field['datastore_id'])
@@ -1030,18 +1224,23 @@ def _populate_excel_e_sheet(sheet: Worksheet,
         if pk_field:
             # repeated primary (composite) keys are errors
             pk_fmla = 'SUMPRODUCT(' + ','.join(
-                "--(TRIM('{sheet}'!{col}{top}:{col}{{num}})"
-                "=TRIM('{sheet}'!{col}{{num}}))".format(
-                    sheet=chromo['resource_name'],
-                    col=get_column_letter(cn),
-                    top=DATA_FIRST_ROW)
-                for cn, f in template_cols_fields(chromo)
-                if f['datastore_id'] in chromo['datastore_primary_key']
-                ) + ')>1'
+                "--(TRIM({field_range})=TRIM({field_cell}))".format(
+                    field_range=field_range_ref(
+                        chromo['resource_name'], pk_field_num,
+                        chromo['excel_vertical']),
+                    field_cell=field_cell_ref(
+                        chromo['resource_name'], pk_field_num,
+                        chromo['excel_vertical']))
+                for pk_field_num, pk in fields
+                if pk['datastore_id'] in chromo['datastore_primary_key']
+            ) + ')>1'
             fmla = ('OR(' + fmla + ',' + pk_fmla + ')') if fmla else pk_fmla
 
         if not fmla:
             continue
+
+        col = get_column_letter(cell_col)
+        last_error_field_num = field_num
 
         fmla_keys = set(
             key for (_i, key, _i, _i) in string.Formatter().parse(fmla)
@@ -1049,64 +1248,121 @@ def _populate_excel_e_sheet(sheet: Worksheet,
         fmla_values = {}
         if fmla_keys:
             fmla_values = {
-                f['datastore_id']: "'{sheet}'!{col}{{num}}".format(
-                    sheet=chromo['resource_name'],
-                    col=get_column_letter(cn))
-                for cn, f in template_cols_fields(chromo)
-                if f['datastore_id'] in fmla_keys}
+                datastore_id: field_cell_ref(
+                    chromo['resource_name'], field_nums[datastore_id],
+                    chromo['excel_vertical'])
+                for datastore_id in fmla_keys
+                if datastore_id in field_nums
+            }
 
-        col = get_column_letter(col_num)
-        cell = "'{sheet}'!{col}{{num}}".format(
-            sheet=chromo['resource_name'],
-            col=col)
+        cell = field_cell_ref(
+            chromo['resource_name'], field_num,
+            chromo['excel_vertical'])
         fmla = '=NOT({cell}="")*(' + fmla + ')'
-        for i in range(DATA_FIRST_ROW, DATA_FIRST_ROW + data_num_rows):
+        for record_num in range(data_num_records):
+            record_row, record_col = cell_layout(field_num, record_num,
+                                                 chromo['excel_vertical'])
+            num = (
+                get_column_letter(record_col)
+                if chromo['excel_vertical'] else record_row
+            )
+            cell_ref = cell.format(num=num)
             try:
-                cast(Cell, sheet.cell(row=i, column=col_num)).value = fmla.format(
-                    cell=cell,
-                    num='{num}',
-                    **fmla_values).format(num=i)
+                cast(Cell, sheet.cell(row=record_row,
+                                      column=record_col)).value = fmla.format(
+                                          cell=cell_ref,
+                                          num=num,
+                                          **fmla_values)
             except KeyError:
                 assert 0, (fmla, fmla_values)
 
-        cast(Cell, sheet.cell(row=CSTATUS_ROW, column=col_num)).value = (
+        status_row, status_col = CSTATUS_ROW, cell_col
+        status_formula = (
             '=IFERROR(MATCH(TRUE,INDEX({col}{row1}:{col}{rowN}<>0,),)+{row0},0)'
             .format(
-                col=col,
+                col=get_column_letter(cell_col),
                 row1=DATA_FIRST_ROW,
                 row0=DATA_FIRST_ROW - 1,
-                rowN=DATA_FIRST_ROW + data_num_rows - 1))
+                rowN=DATA_FIRST_ROW + data_num_records - 1
+            )
+        )
+        if chromo['excel_vertical']:
+            status_row, status_col = field_position(field_num, True)
+            status_col = RSTATUS_COL_NUM
+            status_range = field_range_ref(
+                chromo['resource_name'], field_num, True
+            ).replace('{num}', get_column_letter(
+                DATA_FIRST_COL_NUM + data_num_records - 1))
+            status_formula = (
+                '=IFERROR(MATCH(TRUE,INDEX({status_range}<>0,),),0)'
+            ).format(status_range=status_range)
 
-    if col is None:
+        cast(Cell, sheet.cell(row=status_row, column=status_col)).value = (
+            status_formula)
+
+    if col is None and last_error_field_num is None:
         return  # no errors to report on!
 
-    for i in range(DATA_FIRST_ROW, DATA_FIRST_ROW + data_num_rows):
-        cast(Cell, sheet.cell(row=i, column=RSTATUS_COL_NUM)).value = (
-            '=IFERROR(MATCH(TRUE,INDEX({colA}{row}:{colZ}{row}<>0,),)+{col0},0)'.format(
-                colA=DATA_FIRST_COL,
-                col0=DATA_FIRST_COL_NUM - 1,
-                colZ=col,
-                row=i))
+    for record_num in range(data_num_records):
+        status_row, status_col = record_status_cell(
+            record_num, chromo['excel_vertical'])
+        record_row = status_row
+        last_field_col = get_column_letter(DATA_FIRST_COL_NUM + last_error_field_num)
+        formula = (
+            '=IFERROR(MATCH(TRUE,INDEX({colA}{row}:{colZ}{row}<>0,),)'
+            '+{col0},0)'
+        ).format(
+            colA=DATA_FIRST_COL,
+            colZ=last_field_col,
+            col0=DATA_FIRST_COL_NUM - 1,
+            row=record_row
+        )
+        if chromo['excel_vertical']:
+            record_col = get_column_letter(status_col)
+            last_field_row = DATA_FIRST_ROW + last_error_field_num
+            formula = (
+                '=IFERROR(MATCH(TRUE,INDEX({col}{row1}:{col}{rowN}<>0,),)'
+                '+{row0},0)'
+            ).format(
+                col=record_col,
+                row1=DATA_FIRST_ROW,
+                rowN=last_field_row,
+                row0=DATA_FIRST_ROW - 1
+            )
+
+        cast(Cell, sheet.cell(row=status_row, column=status_col)).value = formula
 
 
 def _populate_excel_r_sheet(sheet: Worksheet,
                             chromo: RecombinantChromoDict):
     """
-    Populate the "required" calculation excel worksheet
+    Populate the "required" calculation excel worksheet.
 
-    The 'A' column is the sum of all columns "C" and later.
-    The 'B' column is TRUE when any data is entered on the corresponding row
-    of the data entry sheet.
-    The 4th row is the sum of all rows below.
+    Horizontal:
+        Column A: record required-error status
+        Column B: whether the record contains data
+        Row 4: per-field required-error status
 
-    Other cells in this worksheet are 1 for required fields, 0 or blank for
-    no value or not required fields in the corresponding cell on the
-    data entry sheet
+    Vertical:
+        Row 4: record required-error status
+        Row 5: whether the record contains data
+        Column A: per-field required-error status
+
+    Other cells are 1 for required fields, 0 or blank for
+    no value or not required fields in the corresponding
+    data entry cell.
     """
     col = None
-    data_num_rows = chromo.get('excel_data_num_rows', DEFAULT_DATA_NUM_ROWS)
-
-    for col_num, field in template_cols_fields(chromo):
+    last_required_field_num = None
+    data_num_records = chromo.get('excel_data_num_rows',
+                                  chromo.get('excel_data_num_records',
+                                             DEFAULT_DATA_NUM_RECORDS))
+    fields = list(template_cols_fields(chromo))
+    field_nums = {
+        field['datastore_id']: field_num
+        for field_num, field in fields
+    }
+    for field_num, field in fields:
         fmla = field.get('excel_required_formula')
         pk_field = field['datastore_id'] in chromo['datastore_primary_key']
 
@@ -1117,56 +1373,140 @@ def _populate_excel_r_sheet(sheet: Worksheet,
         else:
             continue
 
-        col = get_column_letter(col_num)
-        cell = "'{sheet}'!{col}{{num}}".format(
-            sheet=chromo['resource_name'],
-            col=col)
+        last_required_field_num = field_num
 
         fmla_keys = set(
             key for (_i, key, _i, _i) in string.Formatter().parse(fmla)
             if key != 'cell' and key != 'has_data')
-        fmla_values = {}
-        if fmla_keys:
-            fmla_values = {
-                f['datastore_id']: "'{sheet}'!{col}{{num}}".format(
-                    sheet=chromo['resource_name'],
-                    col=get_column_letter(cn))
-                for cn, f in template_cols_fields(chromo)
-                if f['datastore_id'] in fmla_keys}
+        fmla_values = {
+            datastore_id: field_cell_ref(
+                chromo['resource_name'],
+                field_nums[datastore_id],
+                chromo['excel_vertical']
+            )
+            for datastore_id in fmla_keys
+            if datastore_id in field_nums
+        }
+        cell = field_cell_ref(chromo['resource_name'], field_num,
+                              chromo['excel_vertical'])
 
-        for i in range(DATA_FIRST_ROW, DATA_FIRST_ROW + data_num_rows):
-            cast(Cell, sheet.cell(row=i, column=col_num)).value = fmla.format(
-                cell=cell,
-                has_data='{col}{{num}}'.format(col=RPAD_COL),
-                **fmla_values).format(num=i)
+        for record_num in range(data_num_records):
+            record_row, record_col = cell_layout(field_num, record_num,
+                                                 chromo['excel_vertical'])
+            num = (
+                get_column_letter(record_col)
+                if chromo['excel_vertical'] else record_row
+            )
+            cell_ref = cell.format(num=num)
+            has_data_ref = (
+                '{col}{row}'.format(
+                    col=get_column_letter(record_col),
+                    row=EXAMPLE_ROW
+                )
+                if chromo['excel_vertical'] else
+                '{col}{{num}}'.format(col=RPAD_COL)
+            )
+            if not chromo['excel_vertical']:
+                has_data_ref = has_data_ref.format(num=record_row)
 
-        cast(Cell, sheet.cell(row=CSTATUS_ROW, column=col_num)).value = (
-            '=IFERROR(MATCH(TRUE,INDEX({col}{row1}:{col}{rowN}<>0,),)+{row0},0)'
-            .format(
-                col=col,
-                row1=DATA_FIRST_ROW,
-                row0=DATA_FIRST_ROW - 1,
-                rowN=DATA_FIRST_ROW + data_num_rows - 1))
+            try:
+                cast(Cell, sheet.cell(row=record_row, column=record_col)).value = \
+                    fmla.format(
+                        cell=cell_ref,
+                        has_data=has_data_ref,
+                        **fmla_values)
+            except KeyError:
+                assert 0, (fmla, fmla_values)
 
-    if col is None:
+        # Per-field required-error status
+        status_row, status_col = CSTATUS_ROW, DATA_FIRST_COL_NUM + field_num
+        status_formula = (
+            '=IFERROR(MATCH(TRUE,INDEX({col}{row1}:{col}{rowN}<>0,),)'
+            '+{row0},0)'
+        ).format(
+            col=get_column_letter(status_col),
+            row1=DATA_FIRST_ROW,
+            row0=DATA_FIRST_ROW - 1,
+            rowN=DATA_FIRST_ROW + data_num_records - 1
+        )
+        if chromo['excel_vertical']:
+            status_row, status_col = field_position(field_num, True)
+            status_col = RSTATUS_COL_NUM
+            status_range = (
+                "'{sheet}'!{col1}{row}:{colN}{row}"
+            ).format(
+                sheet=sheet.title,
+                col1=get_column_letter(DATA_FIRST_COL_NUM),
+                colN=get_column_letter(
+                    DATA_FIRST_COL_NUM + data_num_records - 1
+                ),
+                row=status_row
+            )
+            status_formula = (
+                '=IFERROR(MATCH(TRUE,INDEX({range}<>0,),),0)'
+            ).format(range=status_range)
+        cast(Cell, sheet.cell(row=status_row, column=status_col)).value = \
+            status_formula
+
+    if last_required_field_num is None:
         return  # no required columns
 
-    for i in range(DATA_FIRST_ROW, DATA_FIRST_ROW + data_num_rows):
-        cast(Cell, sheet.cell(row=i, column=RPAD_COL_NUM)).value = (
-            "=SUMPRODUCT(LEN('{sheet}'!{colA}{row}:{colZ}{row}))>0".format(
+    # Per-record has-data calculation
+    for record_num in range(data_num_records):
+        status_row, status_col = record_status_cell(record_num,
+                                                    chromo['excel_vertical'])
+        _status_col = status_col if chromo['excel_vertical'] else RPAD_COL_NUM
+        formula = (
+            "=SUMPRODUCT(LEN('{sheet}'!{colA}{row}:{colZ}{row}))>0"
+        ).format(
+            sheet=chromo['resource_name'],
+            colA=DATA_FIRST_COL,
+            colZ=get_column_letter(
+                DATA_FIRST_COL_NUM + len(fields) - 1
+            ),
+            row=status_row
+        )
+        if chromo['excel_vertical']:
+            record_col = get_column_letter(status_col)
+            status_row = EXAMPLE_ROW
+            formula = (
+                "=SUMPRODUCT(LEN('{sheet}'!{col}{row1}:{col}{rowN}))>0"
+            ).format(
                 sheet=chromo['resource_name'],
-                colA=DATA_FIRST_COL,
-                colZ=col,
-                row=i))
+                col=record_col,
+                row1=DATA_FIRST_ROW,
+                rowN=DATA_FIRST_ROW + len(fields) - 1
+            )
+        sheet.cell(row=status_row, column=_status_col).value = formula
 
-    for i in range(DATA_FIRST_ROW, DATA_FIRST_ROW + data_num_rows):
-        cast(Cell, sheet.cell(row=i, column=RSTATUS_COL_NUM)).value = (
-            '=IFERROR(MATCH(TRUE,INDEX({colA}{row}:{colZ}{row}<>0,),)+{col0},0)'
-            .format(
-                colA=DATA_FIRST_COL,
-                col0=DATA_FIRST_COL_NUM - 1,
-                colZ=col,
-                row=i))
+    # Per-record required-error status
+    for record_num in range(data_num_records):
+        status_row, status_col = record_status_cell(record_num,
+                                                    chromo['excel_vertical'])
+        _status_col = status_col if chromo['excel_vertical'] else RPAD_COL_NUM
+        formula = (
+            '=IFERROR(MATCH(TRUE,INDEX({colA}{row}:{colZ}{row}<>0,),)'
+            '+{col0},0)'
+        ).format(
+            colA=DATA_FIRST_COL,
+            colZ=get_column_letter(
+                DATA_FIRST_COL_NUM + last_required_field_num
+            ),
+            col0=DATA_FIRST_COL_NUM - 1,
+            row=status_row
+        )
+        if chromo['excel_vertical']:
+            record_col = get_column_letter(status_col)
+            formula = (
+                '=IFERROR(MATCH(TRUE,INDEX({col}{row1}:{col}{rowN}<>0,),)'
+                '+{row0},0)'
+            ).format(
+                col=record_col,
+                row1=DATA_FIRST_ROW,
+                rowN=DATA_FIRST_ROW + last_required_field_num,
+                row0=DATA_FIRST_ROW - 1
+            )
+        cast(Cell, sheet.cell(row=status_row, column=_status_col)).value = formula
 
 
 def fill_cell(sheet: Worksheet,
@@ -1245,15 +1585,15 @@ def template_cols_fields(chromo: RecombinantChromoDict):
     return enumerate(
         (f for f in chromo['fields'] if f.get(
             'import_template_include', True) and not f.get(
-                'published_resource_computed_field')), DATA_FIRST_COL_NUM)
+                'published_resource_computed_field')), 0)
 
 
 def _add_conditional_formatting(sheet: Worksheet,
-                                col_letter: str,
+                                chromo: RecombinantChromoDict,
                                 resource_num: int,
                                 error_style: Dict[str, Any],
                                 required_style: Dict[str, Any],
-                                data_num_rows: int):
+                                data_num_records: int):
     '''
     Error and required cell hilighting based on e/r sheets
     '''
@@ -1266,49 +1606,107 @@ def _add_conditional_formatting(sheet: Worksheet,
         **required_style['PatternFill'])
     required_font = Font(**required_style['Font'])
 
-    sheet.conditional_formatting.add(
-        '{col}{row1}:{col}{rowN}'.format(
-            col=RSTATUS_COL,
-            row1=DATA_FIRST_ROW,
-            rowN=DATA_FIRST_ROW + data_num_rows - 1),
-        FormulaRule([
-            'AND(e{rnum}!{colA}{row1}=0,r{rnum}!{colA}{row1}>0)'.format(
-                rnum=resource_num,
-                colA=RSTATUS_COL,
-                row1=DATA_FIRST_ROW)],
+    end_column_letter, end_column_num = data_end_column(
+        chromo, data_num_records)
+    end_column_num = len(list(template_cols_fields(chromo))) - 1
+
+    # Field status cells
+    field_status_range = (
+        f'{DATA_FIRST_COL}{CSTATUS_ROW}:'
+        f'{get_column_letter(DATA_FIRST_COL_NUM + end_column_num)}'
+        f'{CSTATUS_ROW}'
+    )
+    # Record status cells
+    record_status_range = (
+        f'{RSTATUS_COL}{DATA_FIRST_ROW}:'
+        f'{RSTATUS_COL}{DATA_FIRST_ROW + data_num_records - 1}'
+    )
+
+    if chromo['excel_vertical']:
+        # Field status cells
+        field_status_range = (
+            f'{RSTATUS_COL}{DATA_FIRST_ROW}:'
+            f'{RSTATUS_COL}{DATA_FIRST_ROW + end_column_num}'
+        )
+        # Record status cells
+        record_status_range = (
+            f'{DATA_FIRST_COL}{CSTATUS_ROW}:'
+            f'{get_column_letter(DATA_FIRST_COL_NUM + data_num_records - 1)}'
+            f'{CSTATUS_ROW}'
+        )
+
+    # Check the record-level error/required summaries.
+    error_status = (
+        f'INDIRECT("\'e{resource_num}\'!"&'
+        f'ADDRESS(ROW(),COLUMN(),4))'
+    )
+    required_status = (
+        f'INDIRECT("\'r{resource_num}\'!"&'
+        f'ADDRESS(ROW(),COLUMN(),4))'
+    )
+
+    for status_range in (field_status_range, record_status_range):
+        sheet.conditional_formatting.add(
+            status_range,
+            FormulaRule(
+                [f'AND({error_status}=0,{required_status}>0)'],
                 stopIfTrue=True,
                 fill=required_fill,
-                font=required_font))
-    sheet.conditional_formatting.add(
-        '{colA}{row1}:{colZ}{rowN}'.format(
-            colA=RSTATUS_COL,
-            row1=CSTATUS_ROW,
-            colZ=col_letter,
-            rowN=DATA_FIRST_ROW + data_num_rows - 1),
-        FormulaRule([
-            'AND(ISNUMBER(e{rnum}!{colA}{row1}),'
-            'e{rnum}!{colA}{row1}>0)'.format(
-                rnum=resource_num,
-                colA=RSTATUS_COL,
-                row1=CSTATUS_ROW)],
+                font=required_font
+            )
+        )
+
+        sheet.conditional_formatting.add(
+            status_range,
+            FormulaRule(
+                [f'AND(ISNUMBER({error_status}),{error_status}>0)'],
                 stopIfTrue=True,
                 fill=error_fill,
-                font=error_font))
+                font=error_font
+            )
+        )
+
+    # Individual data-cell errors and required-field indicators.
+    data_range = (
+        f'{DATA_FIRST_COL}{DATA_FIRST_ROW}:'
+        f'{end_column_letter}'
+        f'{DATA_FIRST_ROW + data_num_records - 1}'
+    )
+    if chromo['excel_vertical']:
+        data_range = (
+            f'{DATA_FIRST_COL}{DATA_FIRST_ROW}:'
+            f'{end_column_letter}'
+            f'{DATA_FIRST_ROW + len(list(template_cols_fields(chromo))) - 1}'
+        )
+
+    error_cell = (
+        f'INDIRECT("\'e{resource_num}\'!"&'
+        f'ADDRESS(ROW(),COLUMN(),4))'
+    )
+    required_cell = (
+        f'INDIRECT("\'r{resource_num}\'!"&'
+        f'ADDRESS(ROW(),COLUMN(),4))'
+    )
+
     sheet.conditional_formatting.add(
-        '{colA}{row1}:{colZ}{rowN}'.format(
-            colA=DATA_FIRST_COL,
-            row1=CSTATUS_ROW,
-            colZ=col_letter,
-            rowN=DATA_FIRST_ROW + data_num_rows - 1),
-        FormulaRule([
-            'AND(ISNUMBER(r{rnum}!{colA}{row1}),'
-            'e{rnum}!{colA}{row1}=0,r{rnum}!{colA}{row1}>0)'.format(
-                rnum=resource_num,
-                colA=DATA_FIRST_COL,
-                row1=CSTATUS_ROW)],
-                stopIfTrue=True,
-                fill=required_fill,
-                font=required_font))
+        data_range,
+        FormulaRule(
+            [f'AND(ISNUMBER({error_cell}),{error_cell}>0)'],
+            stopIfTrue=True,
+            fill=error_fill,
+            font=error_font
+        )
+    )
+
+    sheet.conditional_formatting.add(
+        data_range,
+        FormulaRule(
+            [f'{required_cell}>0'],
+            stopIfTrue=True,
+            fill=required_fill,
+            font=required_font
+        )
+    )
 
 
 def _markdown_to_excel(value: Optional[str] = None) -> str:
