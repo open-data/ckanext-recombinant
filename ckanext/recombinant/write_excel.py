@@ -158,7 +158,8 @@ def cell_layout(field_num: int, record_num: int,
 
 
 def field_position(field_num: int,
-                   vertical_layout: bool = False) -> Tuple[int, int]:
+                   vertical_layout: bool = False,
+                   edit_using__id: bool = False) -> Tuple[int, int]:
     """
     Return the worksheet coordinates for a field's label.
 
@@ -166,8 +167,14 @@ def field_position(field_num: int,
     heading or label based on the template layout.
     """
     if vertical_layout:
-        return DATA_FIRST_ROW + field_num, RPAD_COL_NUM
-    return CHEADINGS_ROW, DATA_FIRST_COL_NUM + field_num
+        row = DATA_FIRST_ROW + field_num
+        if edit_using__id:
+            row += 1
+        return row, RPAD_COL_NUM
+    col = DATA_FIRST_COL_NUM + field_num
+    if edit_using__id:
+        col += 1
+    return CHEADINGS_ROW, col
 
 
 def record_status_cell(record_num: int,
@@ -257,7 +264,7 @@ def excel_template(dataset_type: str,
     refs = []
     choice_ranges = []
 
-    if version == 3:
+    if version >= 3:
         _build_styles(book, geno)
     for rnum, chromo in enumerate(geno['resources'], 1):
         if (
@@ -267,10 +274,10 @@ def excel_template(dataset_type: str,
             # needs empty value for zip enumeration below
             choice_ranges.append(None)
             continue
-        if version == 3:
+        if version >= 3:
             _append_resource_ref_header(geno, refs, rnum)
             choice_ranges.append(_populate_excel_sheet(
-                book, sheet, geno, chromo, org, refs, rnum,
+                book, sheet, version, geno, chromo, org, refs, rnum,
                 edit_using__id, edit_rows))
             sheet.protection.enabled = SHEET_PROTECTION
             sheet.protection.formatRows = False
@@ -278,7 +285,7 @@ def excel_template(dataset_type: str,
         # type_ignore_reason: incomplete typing
         sheet: Worksheet = book.create_sheet()
 
-    if version == 3:
+    if version >= 3:
         _populate_reference_sheet(sheet, geno, refs)
     sheet.title = 'reference'
     sheet.protection.enabled = SHEET_PROTECTION
@@ -507,6 +514,7 @@ def _apply_hyperlink_color(book: Workbook, style_name: str, color: str):
 
 def _populate_excel_sheet(book: Workbook,
                           sheet: Worksheet,
+                          version: int,
                           geno: RecombinantGenoDict,
                           chromo: RecombinantChromoDict,
                           org: Dict[str, Any],
@@ -517,7 +525,7 @@ def _populate_excel_sheet(book: Workbook,
                           ) -> Dict[str, Any]:
     """
     Format openpyxl sheet for the resource definition chromo and org.
-    (Version 3)
+    (Version 4)
 
     refs - list of rows to add to reference sheet, modified
         in place from this function
@@ -556,13 +564,14 @@ def _populate_excel_sheet(book: Workbook,
         _edit_field = _get_id_field_dict()
         sheet.row_dimensions[EXAMPLE_ROW].hidden = True
         _id_label = _edit_field['label']
+        _id_row = DATA_FIRST_ROW if chromo['excel_vertical'] else CHEADINGS_ROW
         fill_cell(
             sheet,
-            row=CHEADINGS_ROW,
-            col=RPAD_COL_NUM,
+            row=_id_row,
+            column=RPAD_COL_NUM,
             value=_(_id_label),
             style='reco_cheading')
-        _id_cell = cast(Cell, sheet.cell(row=CHEADINGS_ROW, column=RPAD_COL_NUM))
+        _id_cell = cast(Cell, sheet.cell(row=_id_row, column=RPAD_COL_NUM))
         _id_cell.hyperlink = '#reference!{colA}{row1}:{colZ}{rowN}'.format(
             colA=REF_FIELD_NUM_COL,
             row1=REF_FIRST_ROW + 2,
@@ -571,10 +580,10 @@ def _populate_excel_sheet(book: Workbook,
         _append_field_ref_rows(refs, _edit_field, link="#'{sheet}'!{col}{row}".format(
             sheet=sheet.title, col=RPAD_COL, row=DATA_FIRST_ROW))
     else:
-        sheet.merge_cells(EXAMPLE_MERGE)
-        example_label_col = 1
-        if chromo['excel_vertical']:
-            example_label_col = 3
+        example_label_col = 3
+        if not chromo['excel_vertical']:
+            sheet.merge_cells(EXAMPLE_MERGE)
+            example_label_col = 1
         fill_cell(
             sheet, EXAMPLE_ROW, example_label_col, _('e.g.'), 'reco_example'
         )
@@ -596,13 +605,19 @@ def _populate_excel_sheet(book: Workbook,
                 TYPE_HERE_STYLE)
 
     restriction = ''
-    sig = 'v3'
+    sig = f'v{version}'
     if chromo['edit_using__id']:
         # template is update-only or insert-only
         restriction = ' \N{em dash} ' + (
             _('Edit existing records') if edit_using__id
             else _('Create new records'))
-        sig = 'v3-update' if edit_using__id else 'v3-insert'
+        sig += '-update' if edit_using__id else '-insert'
+    else:
+        sig += '-upsert'
+    if chromo['excel_vertical']:
+        sig += '-vertical'
+    else:
+        sig += '-horizontal'
 
     fill_cell(
         sheet,
@@ -629,7 +644,8 @@ def _populate_excel_sheet(book: Workbook,
     col_letter = 'C'
 
     for field_num, field in template_cols_fields(chromo):
-        field_row, field_col = field_position(field_num, chromo['excel_vertical'])
+        field_row, field_col = field_position(field_num, chromo['excel_vertical'],
+                                              edit_using__id)
         field_heading = recombinant_language_text(
             field.get('excel_heading', field['label'])).strip()
         # type_ignore_reason: incomplete typing
@@ -662,13 +678,9 @@ def _populate_excel_sheet(book: Workbook,
 
         reference_row1 = len(refs) + REF_FIRST_ROW
 
-        # match against db columns
-        code_row = field_row
-        code_col = field_col
-        if chromo['excel_vertical']:
-            code_row = CODE_ROW
-            code_col = field_col
-        cast(Cell, sheet.cell(row=code_row, column=code_col)).value = \
+        # match against db columns, hidden datastore_ids for read_excel
+        cast(Cell, sheet.cell(row=CODE_ROW,
+                              column=DATA_FIRST_COL_NUM + field_num)).value = \
             field['datastore_id']
 
         example_row, example_col = field_position(field_num, chromo['excel_vertical'])
@@ -904,14 +916,15 @@ def _populate_excel_sheet(book: Workbook,
     apply_style(sheet.row_dimensions[CSTATUS_ROW], cheadings_style)  # type: ignore
     if chromo['excel_vertical']:
         apply_style(sheet.row_dimensions[EXAMPLE_ROW], cheadings_style)  # type: ignore
-        _numfields = len(list(template_cols_fields(chromo)))
-        example_range = (
-            f'{DATA_FIRST_COL}{EXAMPLE_ROW}:'
-            f'{DATA_FIRST_COL}{DATA_FIRST_ROW + _numfields - 1}'
-        )
-        for row in sheet[example_range]:
-            for cell in row:
-                cell.style = 'reco_example'
+        if not edit_using__id:
+            _numfields = len(list(template_cols_fields(chromo)))
+            example_range = (
+                f'{DATA_FIRST_COL}{EXAMPLE_ROW}:'
+                f'{DATA_FIRST_COL}{DATA_FIRST_ROW + _numfields - 1}'
+            )
+            for row in sheet[example_range]:
+                for cell in row:
+                    cell.style = 'reco_example'
     else:
         apply_style(sheet.row_dimensions[EXAMPLE_ROW], example_style)  # type: ignore
     for (c,) in sheet[EDGE_RANGE]:
