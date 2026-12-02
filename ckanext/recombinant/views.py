@@ -2037,15 +2037,6 @@ def _process_upload_file(lc: LocalCKAN,
         while True:
             try:
                 sheet_name, org_name, column_names, rows, method = next(upload_data)
-                print('    ')
-                print('DEBUGGING::_process_upload_file')
-                print('    ')
-                print(sheet_name)
-                print(org_name)
-                print(column_names)
-                print(rows)
-                print(method)
-                print('    ')
             except StopIteration:
                 break
             except BadExcelData as e:
