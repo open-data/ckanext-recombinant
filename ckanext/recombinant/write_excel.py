@@ -6,8 +6,10 @@ import textwrap
 import string
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
+from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.cell import Cell
 from openpyxl.utils import get_column_letter
+from openpyxl.utils.cell import range_boundaries
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.styles import (
@@ -263,9 +265,13 @@ def excel_template(dataset_type: str,
     choice_ranges = []
     choice_fields = []
     resource_index = 0
+    helper_links = {}
 
     if version >= 3:
         _build_styles(book, geno)
+        helper_links = _populate_choice_helper_sheet(
+            book, geno, org, edit_using__id,
+            edit_rows, resource_name)
     for rnum, chromo in enumerate(geno['resources'], 1):
         if (
           edit_using__id and edit_rows and
@@ -273,12 +279,13 @@ def excel_template(dataset_type: str,
         ):
             # needs empty value for zip enumeration below
             choice_ranges.append(None)
+            choice_fields.append(None)
             continue
         if version >= 3:
             _append_resource_ref_header(geno, refs, rnum)
             cranges, cfields = _populate_excel_sheet(
                 book, sheet, version, geno, chromo, org, refs, rnum,
-                edit_using__id, edit_rows)
+                edit_using__id, edit_rows, helper_links)
             choice_ranges.append(cranges)
             choice_fields.append(cfields)
             if resource_name and chromo['resource_name'] == resource_name:
@@ -290,12 +297,16 @@ def excel_template(dataset_type: str,
         sheet: Worksheet = book.create_sheet()
 
     if version >= 3:
-        _populate_reference_sheet(sheet, geno, refs)
+        _populate_reference_sheet(sheet, geno, refs, helper_links)
     sheet.title = 'reference'
     sheet.protection.enabled = SHEET_PROTECTION
 
     if version == 2:
         return book
+
+    if helper_links:
+        sheet = book['choice_helper']
+        book.move_sheet(sheet, offset=len(book.worksheets) - 1)
 
     for i, (chromo, cranges) in enumerate(
             zip(geno['resources'], choice_ranges), 1):
@@ -551,6 +562,7 @@ def _populate_excel_sheet(book: Workbook,
                           resource_num: int,
                           edit_using__id: bool,
                           edit_rows: Optional[int],
+                          helper_links: Optional[Dict[Tuple[str, str], str]] = None
                           ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """
     Format openpyxl sheet for the resource definition chromo and org.
@@ -777,16 +789,16 @@ def _populate_excel_sheet(book: Workbook,
         if chromo['excel_vertical'] and 'excel_row_height' in field:
             sheet.row_dimensions[field_row].height = field['excel_row_height']
 
-        if (
-            chromo['excel_vertical'] and
-            get_column_letter(field_col + 1) != DATA_FIRST_COL
-        ):
-            continue
-        if (
-            not chromo['excel_vertical'] and
-            field_row != EXAMPLE_ROW
-        ):
-            continue
+        # if (
+        #     chromo['excel_vertical'] and
+        #     get_column_letter(field_col + 1) != DATA_FIRST_COL
+        # ):
+        #     continue
+        # if (
+        #     not chromo['excel_vertical'] and
+        #     field_row != EXAMPLE_ROW
+        # ):
+        #     continue
 
         validation_range = record_validation_range(field_num, data_num_records,
                                                    chromo['excel_vertical'],
@@ -819,6 +831,10 @@ def _populate_excel_sheet(book: Workbook,
                 field['datastore_type'] != '_text' and field.get(
                     'excel_full_text_choices', False))
             ref1 = len(refs) + REF_FIRST_ROW
+            helper_target = None
+            if helper_links:
+                helper_target = helper_links.get(
+                    (chromo['resource_name'],field['datastore_id']), None)
             max_choice_width = _append_field_choices_rows(
                 refs,
                 choice_fields[field['datastore_id']],
@@ -826,7 +842,8 @@ def _populate_excel_sheet(book: Workbook,
                 org=org if field['datastore_id'] in org_specifc_fields else None,
                 published_resource=False,
                 org_specifc_field=field['datastore_id'] in org_specifc_fields,
-                choices_suffix=field.get('choices_suffix_filter'))
+                choices_suffix=field.get('choices_suffix_filter'),
+                helper_target=helper_target)
             refN = len(refs) + REF_FIRST_ROW - 2
             if full_text_choices:
                 if 'excel_column_width' not in field:
@@ -1040,7 +1057,8 @@ def _append_field_choices_rows(refs: List[Tuple[Optional[str], List[Any]]],
                                org: Optional[Dict[str, Any]] = None,
                                published_resource: bool = False,
                                org_specifc_field: bool = False,
-                               choices_suffix: Optional[Dict[str, Any]] = None):
+                               choices_suffix: Optional[Dict[str, Any]] = None,
+                               helper_target: Optional[str] = None):
     if choices_suffix:
         refs.append(('choice heading', [_('Value suffixes')]))
         for suffix, _labels in choices_suffix.items():
@@ -1053,9 +1071,14 @@ def _append_field_choices_rows(refs: List[Tuple[Optional[str], List[Any]]],
             headers = [_('Value'), _('Valid Organizations')]
         refs.append(('choice subheading', headers))
     else:
-        refs.append(('choice heading', [
+        label = (
             _('Values') if not org or not org.get('title') else
-            _('Values for {}').format(org_title_lang_hack(org['title']))]))
+            _('Values for {}').format(org_title_lang_hack(org['title']))
+        )
+        if helper_target and not published_resource:
+            refs.append(('choice heading', [(helper_target, label)]))
+        else:
+            refs.append(('choice heading', [label]))
     max_length = 0
     for key, value in choices:
         _value = recombinant_language_text(value)
@@ -1073,9 +1096,11 @@ def _append_field_choices_rows(refs: List[Tuple[Optional[str], List[Any]]],
     return estimate_width_from_length(max_length)
 
 
-def _populate_reference_sheet(sheet: Worksheet,
-                              geno: RecombinantGenoDict,
-                              refs: List[Tuple[Optional[str], List[Any]]]):
+def _populate_reference_sheet(
+        sheet: Worksheet,
+        geno: RecombinantGenoDict,
+        refs: List[Tuple[Optional[str], List[Any]]],
+        helper_links: Optional[Dict[Tuple[str, str], str]] = None):
     field_count = 1
 
     for i in range(1, 3):
@@ -1206,6 +1231,9 @@ def _populate_reference_sheet(sheet: Worksheet,
                 key_cell.style = 'reco_ref_attr'
                 value_cell.style = 'reco_ref_value'
                 org_cell.style = 'reco_ref_value'
+                if link:
+                    cast(Cell, sheet.cell(row=row_number,
+                                          column=REF_KEY_COL_NUM)).hyperlink = link
                 sheet.row_dimensions[row_number].height = REF_CHOICE_HEADING_HEIGHT
             elif style == 'choice subheading':
                 pad_cell: Cell = cast(Cell, sheet.cell(
@@ -1225,6 +1253,199 @@ def _populate_reference_sheet(sheet: Worksheet,
     sheet.column_dimensions[REF_KEY_COL].width = REF_KEY_WIDTH
     sheet.column_dimensions[REF_VALUE_COL].width = REF_VALUE_WIDTH
     sheet.column_dimensions[REF_VALUE_ORG_COL].width = REF_ORG_WIDTH
+
+
+def _populate_choice_helper_sheet(book: Workbook,
+                                  geno: RecombinantGenoDict,
+                                  org: Dict[str, Any],
+                                  edit_using__id: bool = False,
+                                  edit_rows: Optional[int] = None,
+                                  resource_name: Optional[str] = None
+                                  ) -> Dict[Tuple[str, str], str]:
+    """
+    Create a helper worksheet for selecting multiple choice values
+    for _text fields.
+
+    Each eligible field gets its own filterable Excel table containing
+    the selection indicator, choice code, and localized full-text label.
+
+    A formula generates a comma-separated list of selected choice codes
+    for copying into the corresponding field in the resource worksheet.
+    """
+    helper_fields = []
+
+    for chromo in geno['resources']:
+        if (
+            edit_using__id and edit_rows and resource_name and
+            chromo['resource_name'] != resource_name
+        ):
+            continue
+        resource_title = recombinant_language_text(chromo['title'])
+        org_specifc_fields = chromo.get('org_specific_fields', [])
+        choice_fields = recombinant_choice_fields(
+            chromo['resource_name'], org_name=org.get('name', None) if org else None)
+        for _field_num, field in template_cols_fields(chromo):
+            if (
+                field['datastore_type'] != '_text' or
+                field['datastore_id'] not in choice_fields or
+                not choice_fields[field['datastore_id']]
+            ):
+                continue
+            field_title = recombinant_language_text(field['label']).strip()
+            helper_fields.append((
+                chromo['resource_name'],
+                resource_title,
+                field_title,
+                field['datastore_id'],
+                choice_fields[field['datastore_id']],
+                field['datastore_id'] in org_specifc_fields
+            ))
+
+    if not helper_fields:
+        return
+
+    sheet: Worksheet = book.create_sheet('choice_helper')
+    sheet.sheet_view.showGridLines = False
+    sheet.merge_cells('B1:E1')
+    fill_cell(
+        sheet, 1, 2,
+        _('Choice Helper'),
+        'reco_header'
+    )
+    sheet.row_dimensions[1].height = HEADER_HEIGHT
+    cast(Cell, sheet.cell(row=1, column=1)).style = 'reco_header'
+
+    sheet.merge_cells('B2:E2')
+    fill_cell(
+        sheet, 2, 2,
+        _('Use the filters to find choices. Select ☑ beside each '
+          'choice you want, then copy the generated code list into '
+          'the corresponding field on the resource worksheet. '
+          '("Paste Special > Unformatted Text" or Ctrl+Shift+V)'),
+        'reco_ref_attr'
+    )
+    cast(Cell, sheet.cell(row=2, column=2)).alignment = Alignment(
+        wrap_text=True, vertical='bottom')
+    sheet.row_dimensions[2].height = 36
+
+    sheet.merge_cells('A3:E3')
+    row = 4
+    current_resource = None
+    org_label = org_title_lang_hack(org['title'])
+    helper_links = {}
+    for section_num, (chromo_name, resource_title,
+                      field_title, datastore_id, choices,
+                      org_specific) in enumerate(helper_fields, 1):
+        if resource_title != current_resource:
+            if current_resource is not None:
+                row += 1
+            sheet.merge_cells(f'B{row}:E{row}')
+            rtitle_cell = cast(Cell, sheet.cell(row=row, column=2))
+            rtitle_cell.value = resource_title
+            rtitle_cell.style = 'reco_header'
+            current_resource = resource_title
+            cast(Cell, sheet.cell(row=row, column=1)).style = 'reco_header'
+            row += 1
+            sheet.merge_cells(f'A{row}:E{row}')  # spacer
+            row += 1
+
+        sheet.merge_cells(f'B{row}:E{row}')
+        fill_cell(sheet, row, 2, '{0} ({1}){2}'.format(
+            field_title, datastore_id,
+            (_(' for %s') % org_label) if org_specific else ''), 'reco_header2')
+        ftitle_cell = cast(Cell, sheet.cell(row=row, column=2))
+        fstyle = dict(DEFAULT_REF_HEADER2_STYLE,
+                      **geno.get('excel_header_style', {}))
+        fstyle['Font'] = {'bold': True, 'size': 14}
+        apply_style(ftitle_cell, fstyle)
+        helper_links[(chromo_name, datastore_id)] = (
+            "#'choice_helper'!B{0}".format(row)
+        )
+        cast(Cell, sheet.cell(row=row, column=1)).style = 'reco_header2'
+        row += 1
+        sheet.merge_cells(f'A{row}:E{row}')  # spacer
+        cast(Cell, sheet.cell(row=row, column=1)).style = 'reco_cheading'
+        row += 1
+
+        output_row = row
+        fill_cell(sheet, output_row, 2, _('Generated code values'), 'reco_cheading')
+        sheet.merge_cells(f'C{row}:E{row}')
+        cast(Cell, sheet.cell(row=output_row, column=1)).style = 'reco_cheading'
+        fill_cell(sheet, output_row, 3, '', 'reco_example')
+        row += 1
+        sheet.merge_cells(f'A{row}:E{row}')  # spacer
+        cast(Cell, sheet.cell(row=row, column=1)).style = 'reco_cheading'
+        row += 1
+
+        header_row = row
+        headers = [_('Select'), _('Code'), _('Full text')]
+
+        cast(Cell, sheet.cell(row=header_row, column=1)).style = 'reco_cheading'
+        for col_num, heading in enumerate(headers, 2):
+            fill_cell(sheet, header_row, col_num, heading, 'reco_cheading')
+
+        row += 1
+        first_choice_row = row
+
+        for code, label in choices:
+            full_text = recombinant_language_text(label)
+            cast(Cell, sheet.cell(row=row, column=1)).style = 'reco_example'
+            fill_cell(sheet, row, 2, '☐', 'reco_example')
+            fill_cell(sheet, row, 3, str(code), 'reco_example')
+            fill_cell(sheet, row, 4, str(full_text), 'reco_example')
+            if row == first_choice_row:
+                formula = f'=IF(B{row}="☑",C{row},"")'
+            else:
+                previous_row = row - 1
+                formula = (
+                    f'=IF(B{row}="☑",'
+                    f'IF(E{previous_row}="",C{row},'
+                    f'E{previous_row}&","&C{row}),'
+                    f'E{previous_row})'
+                )
+            cast(Cell, sheet.cell(row=row, column=5)).value = formula
+            row += 1
+        last_choice_row = row - 1
+
+        cast(Cell, sheet.cell(row=output_row, column=3)).value = '=E{0}'.format(
+            last_choice_row)
+
+        validation = DataValidation(type='list', formula1='"☐,☑"', allow_blank=False)
+        validation.promptTitle = _('Select choice')
+        validation.prompt = _('Choose ☑ to include this choice.')
+        validation.errorTitle = _('Invalid selection')
+        validation.error = _('Select either ☐ or ☑.')
+
+        sheet.add_data_validation(validation)
+        validation.add('B{0}:B{1}'.format(first_choice_row, last_choice_row))
+
+        table = Table(
+            displayName='ChoiceHelper{0}'.format(section_num),
+            ref='B{0}:D{1}'.format(header_row, last_choice_row)
+        )
+        table.tableStyleInfo = TableStyleInfo(
+            name='TableStyleMedium2',
+            showFirstColumn=False,
+            showLastColumn=False,
+            showRowStripes=True,
+            showColumnStripes=False
+        )
+        sheet.add_table(table)
+
+        sheet.merge_cells(f'A{row}:E{row}')  # spacer
+        row += 1
+        sheet.merge_cells(f'A{row}:E{row}')  # spacer
+        row += 1
+
+    sheet.column_dimensions['A'].width = 3
+    sheet.column_dimensions['B'].width = 14
+    sheet.column_dimensions['C'].width = 22
+    sheet.column_dimensions['D'].width = 75
+    sheet.column_dimensions['E'].hidden = True
+
+    sheet.protection.enabled = SHEET_PROTECTION
+
+    return helper_links
 
 
 def _populate_excel_e_sheet(sheet: Worksheet,
@@ -1687,6 +1908,17 @@ def template_cols_fields(chromo: RecombinantChromoDict):
                 'published_resource_computed_field')), 0)
 
 
+def _calc_sheet_ref(sheet_prefix: str,
+                    resource_num: int,
+                    row: int,
+                    col: int) -> str:
+    """
+    Return a direct relative reference to an e/r calculation cell.
+    """
+    cell = '{0}{1}'.format(get_column_letter(col), row)
+    return "'{0}{1}'!{2}".format(sheet_prefix, resource_num, cell)
+
+
 def _add_conditional_formatting(sheet: Worksheet,
                                 chromo: RecombinantChromoDict,
                                 resource_num: int,
@@ -1732,17 +1964,12 @@ def _add_conditional_formatting(sheet: Worksheet,
             f'{CSTATUS_ROW}'
         )
 
-    # Check the record-level error/required summaries.
-    error_status = (
-        f'INDIRECT("\'e{resource_num}\'!"&'
-        f'ADDRESS(ROW(),COLUMN(),4))'
-    )
-    required_status = (
-        f'INDIRECT("\'r{resource_num}\'!"&'
-        f'ADDRESS(ROW(),COLUMN(),4))'
-    )
-
     for status_range in (field_status_range, record_status_range):
+        # Check the record-level error/required summaries.
+        min_col, min_row, _, _ = range_boundaries(status_range)
+        error_status = _calc_sheet_ref('e', resource_num, min_row, min_col)
+        required_status = _calc_sheet_ref('r', resource_num, min_row, min_col)
+
         sheet.conditional_formatting.add(
             status_range,
             FormulaRule(
@@ -1771,19 +1998,14 @@ def _add_conditional_formatting(sheet: Worksheet,
     )
     if chromo['excel_vertical']:
         data_range = (
-        f'{DATA_FIRST_COL}{DATA_FIRST_ROW}:'
-        f'{get_column_letter(DATA_FIRST_COL_NUM + data_num_records - 1)}'
-        f'{DATA_FIRST_ROW + num_fields - 1}'
-    )
+            f'{DATA_FIRST_COL}{DATA_FIRST_ROW}:'
+            f'{get_column_letter(DATA_FIRST_COL_NUM + data_num_records - 1)}'
+            f'{DATA_FIRST_ROW + num_fields - 1}'
+        )
 
-    error_cell = (
-        f'INDIRECT("\'e{resource_num}\'!"&'
-        f'ADDRESS(ROW(),COLUMN(),4))'
-    )
-    required_cell = (
-        f'INDIRECT("\'r{resource_num}\'!"&'
-        f'ADDRESS(ROW(),COLUMN(),4))'
-    )
+    min_col, min_row, _, _ = range_boundaries(data_range)
+    error_cell = _calc_sheet_ref('e', resource_num, min_row, min_col)
+    required_cell = _calc_sheet_ref('r', resource_num, min_row, min_col)
 
     sheet.conditional_formatting.add(
         data_range,

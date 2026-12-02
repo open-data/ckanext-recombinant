@@ -46,7 +46,7 @@ def read_excel(f: Union[str, FlaskFileStorage, FieldStorage],
         #       that users or Excel rename the worksheet
         _sheetname = sheetname.lower()
 
-        if _sheetname == 'reference':
+        if _sheetname == 'reference' or _sheetname == 'choice_helper':
             return
         if _sheetname in bad_sheet_names:
             raise BadExcelData(_('Invalid file for this data type. ' +
@@ -108,14 +108,14 @@ def read_excel(f: Union[str, FlaskFileStorage, FieldStorage],
         next(rowiter)  # skip status row
         example_row = next(rowiter)
 
-        example_row_val = example_row[2].value if template_layout == 'vertical' \
-            else example_row[0].value
-        if (
-            # we remove the example from update-only template
-            (version == 3 and exc_method != 'update')
-            and example_row_val not in ('e.g.', 'ex.')
-        ):
-            raise BadExcelData('Example record on row 5 is missing')
+        if version == 3 and exc_method != 'update':
+            # assert example row if insert or upsert
+            # NOTE: example row/column excluded in update templates
+            #       with edit_using__id=True
+            example_row_val = example_row[2].value if template_layout == 'vertical' \
+                else example_row[0].value
+            if example_row_val not in ('e.g.', 'ex.'):
+                raise BadExcelData('Example record on row 5 is missing')
 
         if version == 3 and exc_method == 'update':
             yield (
