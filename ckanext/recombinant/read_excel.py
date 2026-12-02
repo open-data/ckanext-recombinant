@@ -185,7 +185,8 @@ def _filter_vertical_bumf(
 
     for record_num in range(record_count):
         values = [
-            unescape(row[record_num].value)
+            # type_ignore_reason: incomplete typing
+            unescape(row[record_num].value)  # type: ignore
             if isinstance(row[record_num].value, str)
             else row[record_num].value
             for row in rows

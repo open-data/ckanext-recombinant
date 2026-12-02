@@ -265,7 +265,7 @@ def excel_template(dataset_type: str,
     choice_ranges = []
     choice_fields = []
     resource_index = 0
-    helper_links = {}
+    helper_links = None
 
     if version >= 3:
         _build_styles(book, geno)
@@ -302,7 +302,7 @@ def excel_template(dataset_type: str,
     sheet.protection.enabled = SHEET_PROTECTION
 
     if version == 2:
-        return book
+        return book, {}
 
     if helper_links:
         sheet = book['choice_helper']
@@ -363,7 +363,7 @@ def append_data(book: Workbook,
                                            record_num, chromo['excel_vertical'])
             value = record[field['datastore_id']]
             # map full text choices
-            if(
+            if (
                 choice_fields and field['datastore_type'] != '_text' and
                 field['datastore_id'] in choice_fields and
                 field.get('excel_full_text_choices', False)
@@ -374,7 +374,7 @@ def append_data(book: Workbook,
                     for key, label in choices
                 }
 
-                def full_text_choice(_choice):
+                def full_text_choice(_choice: str) -> str:
                     label = choice_labels.get(_choice, choice_labels.get(str(_choice)))
                     if label is not None:
                         return '{0}: {1}'.format(_choice, label)
@@ -715,8 +715,7 @@ def _populate_excel_sheet(book: Workbook,
             field_heading,
             col_heading_style)
         cast(Cell, sheet.cell(row=field_row, column=field_col)).alignment = Alignment(
-            wrap_text=True, vertical=('top' if chromo['excel_vertical']
-                                       else 'bottom'))
+            wrap_text=True, vertical=('top' if chromo['excel_vertical'] else 'bottom'))
 
         reference_row1 = len(refs) + REF_FIRST_ROW
 
@@ -834,7 +833,7 @@ def _populate_excel_sheet(book: Workbook,
             helper_target = None
             if helper_links:
                 helper_target = helper_links.get(
-                    (chromo['resource_name'],field['datastore_id']), None)
+                    (chromo['resource_name'], field['datastore_id']), None)
             max_choice_width = _append_field_choices_rows(
                 refs,
                 choice_fields[field['datastore_id']],
@@ -1261,7 +1260,7 @@ def _populate_choice_helper_sheet(book: Workbook,
                                   edit_using__id: bool = False,
                                   edit_rows: Optional[int] = None,
                                   resource_name: Optional[str] = None
-                                  ) -> Dict[Tuple[str, str], str]:
+                                  ) -> Optional[Dict[Tuple[str, str], str]]:
     """
     Create a helper worksheet for selecting multiple choice values
     for _text fields.
@@ -1302,7 +1301,7 @@ def _populate_choice_helper_sheet(book: Workbook,
             ))
 
     if not helper_fields:
-        return
+        return None
 
     sheet: Worksheet = book.create_sheet('choice_helper')
     sheet.sheet_view.showGridLines = False
@@ -1356,7 +1355,8 @@ def _populate_choice_helper_sheet(book: Workbook,
         ftitle_cell = cast(Cell, sheet.cell(row=row, column=2))
         fstyle = dict(DEFAULT_REF_HEADER2_STYLE,
                       **geno.get('excel_header_style', {}))
-        fstyle['Font'] = {'bold': True, 'size': 14}
+        # type_ignore_reason: incomplete typing
+        fstyle['Font'] = {'bold': True, 'size': 14}  # type: ignore
         apply_style(ftitle_cell, fstyle)
         helper_links[(chromo_name, datastore_id)] = (
             "#'choice_helper'!B{0}".format(row)
@@ -1627,7 +1627,7 @@ def _populate_excel_e_sheet(sheet: Worksheet,
         cast(Cell, sheet.cell(row=status_row, column=status_col)).value = (
             status_formula)
 
-    if col is None and last_error_field_num is None:
+    if col is None or last_error_field_num is None:
         return  # no errors to report on!
 
     for record_num in range(data_num_records):
@@ -1706,6 +1706,7 @@ def _populate_excel_r_sheet(sheet: Worksheet,
         fmla_keys = set(
             key for (_i, key, _i, _i) in string.Formatter().parse(fmla)
             if key != 'cell' and key != 'has_data')
+        fmla_values = {}
 
         cell = field_cell_ref(chromo['resource_name'], field_num,
                               chromo['excel_vertical'], field_offset)
@@ -1804,7 +1805,7 @@ def _populate_excel_r_sheet(sheet: Worksheet,
                 row1=DATA_FIRST_ROW,
                 rowN=DATA_FIRST_ROW + len(fields) - 1
             )
-        sheet.cell(row=status_row, column=status_col).value = formula
+        cast(Cell, sheet.cell(row=status_row, column=status_col)).value = formula
 
     # Per-record required-error status
     for record_num in range(data_num_records):
@@ -1973,6 +1974,8 @@ def _add_conditional_formatting(sheet: Worksheet,
     for status_range in (field_status_range, record_status_range):
         # Check the record-level error/required summaries.
         min_col, min_row, _, _ = range_boundaries(status_range)
+        min_col = cast(int, min_col)
+        min_row = cast(int, min_row)
         error_status = _calc_sheet_ref('e', resource_num, min_row, min_col)
         required_status = _calc_sheet_ref('r', resource_num, min_row, min_col)
 
@@ -2010,6 +2013,8 @@ def _add_conditional_formatting(sheet: Worksheet,
         )
 
     min_col, min_row, _, _ = range_boundaries(data_range)
+    min_col = cast(int, min_col)
+    min_row = cast(int, min_row)
     error_cell = _calc_sheet_ref('e', resource_num, min_row, min_col)
     required_cell = _calc_sheet_ref('r', resource_num, min_row, min_col)
 
