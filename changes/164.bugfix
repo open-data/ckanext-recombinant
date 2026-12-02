@@ -1,0 +1,1 @@
+Fixed an issue with `excel_full_text_choices` fields not having their Full Text representation outputted when exporting the records to Excel.
