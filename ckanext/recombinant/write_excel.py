@@ -42,7 +42,7 @@ from flask_babel import force_locale
 from datetime import datetime
 from decimal import Decimal
 
-SHEET_PROTECTION = False  # DEV
+SHEET_PROTECTION = True
 DEFAULT_TEMPLATE_VERSION = 3
 
 HEADER_ROW, HEADER_HEIGHT = 1, 27
@@ -55,8 +55,8 @@ EXAMPLE_ROW, DEFAULT_EXAMPLE_HEIGHT = 5, 15
 EXAMPLE_MERGE = 'A5:B5'
 FREEZE_PANES = 'C5'
 DATA_FIRST_ROW, DEFAULT_DATA_HEIGHT = 6, 24
-DEFAULT_DATA_WIDTH = 30
-DEFAULT_FIELD_WIDTH = 20
+DEFAULT_DATA_WIDTH = 65
+DEFAULT_FIELD_WIDTH = 35
 DEFAULT_DATA_NUM_RECORDS = 2000
 RSTATUS_COL, RSTATUS_COL_NUM = 'A', 1
 RSTATUS_WIDTH = 1
@@ -1391,6 +1391,8 @@ def _populate_choice_helper_sheet(book: Workbook,
             full_text = recombinant_language_text(label)
             cast(Cell, sheet.cell(row=row, column=1)).style = 'reco_example'
             fill_cell(sheet, row, 2, '☐', 'reco_example')
+            cast(Cell, sheet.cell(row=row, column=2)).protection = Protection(
+                locked=False)
             fill_cell(sheet, row, 3, str(code), 'reco_example')
             fill_cell(sheet, row, 4, str(full_text), 'reco_example')
             if row == first_choice_row:
@@ -1443,7 +1445,11 @@ def _populate_choice_helper_sheet(book: Workbook,
     sheet.column_dimensions['D'].width = 75
     sheet.column_dimensions['E'].hidden = True
 
-    sheet.protection.enabled = SHEET_PROTECTION
+    # NOTE: as the choice tables have to be protected,
+    #       the sorting in the AutoFilter context menu
+    #       will not work. But filtering still works.
+    sheet.protection.sheet = SHEET_PROTECTION
+    sheet.protection.autoFilter = False
 
     return helper_links
 
