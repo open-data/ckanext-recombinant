@@ -159,7 +159,7 @@ def cell_layout(field_num: int, record_num: int,
 
 def field_position(field_num: int,
                    vertical_layout: bool = False,
-                   edit_using__id: bool = False) -> Tuple[int, int]:
+                   field_offset: int = 0) -> Tuple[int, int]:
     """
     Return the worksheet coordinates for a field's label.
 
@@ -167,14 +167,8 @@ def field_position(field_num: int,
     heading or label based on the template layout.
     """
     if vertical_layout:
-        row = DATA_FIRST_ROW + field_num
-        if edit_using__id:
-            row += 1
-        return row, RPAD_COL_NUM
-    col = DATA_FIRST_COL_NUM + field_num
-    if edit_using__id:
-        col += 1
-    return CHEADINGS_ROW, col
+        return DATA_FIRST_ROW + field_num + field_offset, RPAD_COL_NUM
+    return CHEADINGS_ROW, DATA_FIRST_COL_NUM + field_num + field_offset
 
 
 def record_status_cell(record_num: int,
@@ -191,7 +185,8 @@ def record_status_cell(record_num: int,
 
 
 def record_validation_range(field_num: int, data_num_records: int,
-                            vertical_layout: bool = False) -> str:
+                            vertical_layout: bool = False,
+                            field_offset: int = 0) -> str:
     """
     Return the worksheet range used for a field's data validation.
 
@@ -200,22 +195,23 @@ def record_validation_range(field_num: int, data_num_records: int,
     number of records in the direction in which records are arranged.
     """
     if vertical_layout:
-        row = DATA_FIRST_ROW + field_num
+        row = DATA_FIRST_ROW + field_num + field_offset
         col1 = DATA_FIRST_COL_NUM
         colN = col1 + data_num_records - 1
         return f'{get_column_letter(col1)}{row}:{get_column_letter(colN)}{row}'
-    col = DATA_FIRST_COL_NUM + field_num
+    col = DATA_FIRST_COL_NUM + field_num + field_offset
     row1 = DATA_FIRST_ROW
     rowN = row1 + data_num_records - 1
     return f'{get_column_letter(col)}{row1}:{get_column_letter(col)}{rowN}'
 
 
 def field_cell_ref(sheet_name: str, field_num: int,
-                   vertical_layout: bool = False) -> str:
+                   vertical_layout: bool = False,
+                   field_offset: int = 0) -> str:
     """
     Return the Excel string reference to a cell.
     """
-    row, col = cell_layout(field_num, 0, vertical_layout)
+    row, col = cell_layout(field_num + field_offset, 0, vertical_layout)
     if vertical_layout:
         return "'{sheet}'!{{num}}{row}".format(
             sheet=sheet_name, row=row)
@@ -224,11 +220,12 @@ def field_cell_ref(sheet_name: str, field_num: int,
 
 
 def field_range_ref(sheet_name: str, field_num: int,
-                    vertical_layout: bool = False) -> str:
+                    vertical_layout: bool = False,
+                    field_offset: int = 0) -> str:
     """
     Return the Excel string reference to a cell range.
     """
-    row, col = cell_layout(field_num, 0, vertical_layout)
+    row, col = cell_layout(field_num + field_offset, 0, vertical_layout)
     if vertical_layout:
         return "'{sheet}'!{col1}{row}:{{num}}{row}".format(
             sheet=sheet_name,
@@ -244,7 +241,8 @@ def excel_template(dataset_type: str,
                    org: Dict[str, Any],
                    edit_using__id: bool = False,
                    edit_rows: Optional[int] = None,
-                   resource_name: Optional[str] = None) -> Workbook:
+                   resource_name: Optional[str] = None) -> Tuple[Workbook,
+                                                                 Dict[str, Any]]:
     """
     return an openpyxl.Workbook object containing the sheet and header fields
     for passed dataset_type and org. Supports version 3 templates.
@@ -263,6 +261,8 @@ def excel_template(dataset_type: str,
     sheet: Worksheet = book.active  # type: ignore
     refs = []
     choice_ranges = []
+    choice_fields = []
+    resource_index = 0
 
     if version >= 3:
         _build_styles(book, geno)
@@ -276,9 +276,13 @@ def excel_template(dataset_type: str,
             continue
         if version >= 3:
             _append_resource_ref_header(geno, refs, rnum)
-            choice_ranges.append(_populate_excel_sheet(
+            cranges, cfields = _populate_excel_sheet(
                 book, sheet, version, geno, chromo, org, refs, rnum,
-                edit_using__id, edit_rows))
+                edit_using__id, edit_rows)
+            choice_ranges.append(cranges)
+            choice_fields.append(cfields)
+            if resource_name and chromo['resource_name'] == resource_name:
+                resource_index = rnum - 1
             sheet.protection.enabled = SHEET_PROTECTION
             sheet.protection.formatRows = False
             sheet.protection.formatColumns = False
@@ -302,23 +306,26 @@ def excel_template(dataset_type: str,
             continue
         # type_ignore_reason: incomplete typing
         sheet: Worksheet = book.create_sheet()
-        _populate_excel_e_sheet(sheet, chromo, cranges)
+        _populate_excel_e_sheet(sheet, chromo, cranges,
+                                edit_using__id)
         sheet.title = 'e{i}'.format(i=i)
         sheet.protection.enabled = SHEET_PROTECTION
         sheet.sheet_state = 'hidden'
         # type_ignore_reason: incomplete typing
         sheet: Worksheet = book.create_sheet()
-        _populate_excel_r_sheet(sheet, chromo)
+        _populate_excel_r_sheet(sheet, chromo,
+                                edit_using__id)
         sheet.title = 'r{i}'.format(i=i)
         sheet.protection.enabled = SHEET_PROTECTION
         sheet.sheet_state = 'hidden'
-    return book
+    return book, choice_fields[resource_index]
 
 
 def append_data(book: Workbook,
                 record_data: List[Dict[str, Any]],
                 chromo: RecombinantChromoDict,
-                edit_using__id: bool = False):
+                edit_using__id: bool = False,
+                choice_fields: Optional[Dict[str, Any]] = None) -> Workbook:
 
     """
     fills rows of an openpyxl.Workbook with selected data from a datastore resource
@@ -341,10 +348,32 @@ def append_data(book: Workbook,
         for field_num, field in template_cols_fields(chromo):
             if field['datastore_id'] not in record:
                 raise RecombinantFieldError(field['datastore_id'])
-            _rownum, _colnum = cell_layout(field_num, record_num, chromo['excel_vertical'])
-            _rownum = _rownum + 1 if edit_using__id else _rownum
-            item = datastore_type_format(
-                record[field['datastore_id']], field['datastore_type'])
+            _rownum, _colnum = cell_layout(field_num + (1 if edit_using__id else 0),
+                                           record_num, chromo['excel_vertical'])
+            value = record[field['datastore_id']]
+            # map full text choices
+            if(
+                choice_fields and field['datastore_type'] != '_text' and
+                field['datastore_id'] in choice_fields and
+                field.get('excel_full_text_choices', False)
+            ):
+                choices = choice_fields[field['datastore_id']]
+                choice_labels = {
+                    key: recombinant_language_text(label)
+                    for key, label in choices
+                }
+
+                def full_text_choice(_choice):
+                    label = choice_labels.get(_choice, choice_labels.get(str(_choice)))
+                    if label is not None:
+                        return '{0}: {1}'.format(_choice, label)
+                    return _choice
+
+                if isinstance(value, list):
+                    value = [full_text_choice(choice) for choice in value]
+                else:
+                    value = full_text_choice(value)
+            item = datastore_type_format(value, field['datastore_type'])
             cast(Cell, sheet.cell(row=_rownum, column=_colnum)).value = item
 
     return book
@@ -522,7 +551,7 @@ def _populate_excel_sheet(book: Workbook,
                           resource_num: int,
                           edit_using__id: bool,
                           edit_rows: Optional[int],
-                          ) -> Dict[str, Any]:
+                          ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """
     Format openpyxl sheet for the resource definition chromo and org.
     (Version 4)
@@ -560,6 +589,7 @@ def _populate_excel_sheet(book: Workbook,
     for i in range(1, DATA_FIRST_ROW + data_num_records):
         cast(Cell, sheet.cell(row=i, column=1)).value = None
 
+    field_offset = 1 if edit_using__id else 0
     if edit_using__id:
         _edit_field = _get_id_field_dict()
         sheet.row_dimensions[EXAMPLE_ROW].hidden = True
@@ -645,7 +675,7 @@ def _populate_excel_sheet(book: Workbook,
 
     for field_num, field in template_cols_fields(chromo):
         field_row, field_col = field_position(field_num, chromo['excel_vertical'],
-                                              edit_using__id)
+                                              field_offset)
         field_heading = recombinant_language_text(
             field.get('excel_heading', field['label'])).strip()
         # type_ignore_reason: incomplete typing
@@ -683,7 +713,8 @@ def _populate_excel_sheet(book: Workbook,
                               column=DATA_FIRST_COL_NUM + field_num)).value = \
             field['datastore_id']
 
-        example_row, example_col = field_position(field_num, chromo['excel_vertical'])
+        example_row, example_col = field_position(field_num, chromo['excel_vertical'],
+                                                  field_offset)
         if chromo['excel_vertical']:
             example_col += 1
         else:
@@ -700,7 +731,7 @@ def _populate_excel_sheet(book: Workbook,
 
         # jump to first error/required cell in column
         status_row = CSTATUS_ROW
-        status_col = DATA_FIRST_COL_NUM + field_num
+        status_col = DATA_FIRST_COL_NUM + field_num + field_offset
         status_ref = f'{get_column_letter(status_col)}{status_row}'
         formula = (
             '=IF(\'e{rnum}\'!{status_ref}>0,'
@@ -715,7 +746,7 @@ def _populate_excel_sheet(book: Workbook,
             target_col=status_col
         )
         if chromo['excel_vertical']:
-            status_row = DATA_FIRST_ROW + field_num
+            status_row = DATA_FIRST_ROW + field_num + field_offset
             status_col = RSTATUS_COL_NUM
             target_row = status_row
             status_ref = f'A{status_row}'
@@ -758,7 +789,8 @@ def _populate_excel_sheet(book: Workbook,
             continue
 
         validation_range = record_validation_range(field_num, data_num_records,
-                                                   chromo['excel_vertical'])
+                                                   chromo['excel_vertical'],
+                                                   field_offset)
 
         xl_format = datastore_type[field['datastore_type']].xl_format
         alignment = Alignment(wrap_text=True, vertical='top')
@@ -772,6 +804,8 @@ def _populate_excel_sheet(book: Workbook,
             for c in row:
                 c.style = col_style.name
         ex_cell: Cell = cast(Cell, sheet.cell(row=EXAMPLE_ROW, column=field_col))
+        if chromo['excel_vertical']:
+            ex_cell = cast(Cell, sheet.cell(row=field_row, column=DATA_FIRST_COL_NUM))
         ex_cell.number_format = xl_format
         ex_cell.alignment = alignment
 
@@ -794,7 +828,6 @@ def _populate_excel_sheet(book: Workbook,
                 org_specifc_field=field['datastore_id'] in org_specifc_fields,
                 choices_suffix=field.get('choices_suffix_filter'))
             refN = len(refs) + REF_FIRST_ROW - 2
-
             if full_text_choices:
                 if 'excel_column_width' not in field:
                     col.width = max(col.width, max_choice_width)
@@ -867,7 +900,7 @@ def _populate_excel_sheet(book: Workbook,
                                                     chromo['excel_vertical'])
 
         # jump to first error/required cell in row
-        record_row = DATA_FIRST_ROW + record_num
+        record_row = DATA_FIRST_ROW + record_num + field_offset
         if not chromo['excel_vertical']:
             sheet.row_dimensions[record_row].height = chromo.get(
                 'excel_data_height', DEFAULT_DATA_HEIGHT)
@@ -885,7 +918,7 @@ def _populate_excel_sheet(book: Workbook,
             record_row=record_row
         )
         if chromo['excel_vertical']:
-            record_col = DATA_FIRST_COL_NUM + record_num
+            record_col = DATA_FIRST_COL_NUM + record_num + field_offset
             status_ref = f'{get_column_letter(record_col)}{CSTATUS_ROW}'
             formula = (
                 '=IF(e{rnum}!{status_ref}>0,'
@@ -937,12 +970,18 @@ def _populate_excel_sheet(book: Workbook,
     sheet.sheet_view.selection[0].sqref = select
 
     if chromo['excel_vertical']:
-        sheet.column_dimensions[VERTICAL_EXAMPLE_COL].width = chromo.get(
-            'excel_field_width', DEFAULT_FIELD_WIDTH)
+        if edit_using__id:
+            sheet.column_dimensions[VERTICAL_EXAMPLE_COL].width = chromo.get(
+                'excel_data_width', DEFAULT_DATA_WIDTH)
+            cast(Cell, sheet.cell(row=DATA_FIRST_ROW,
+                                  column=RSTATUS_COL_NUM)).style = 'reco_cheading'
+        else:
+            sheet.column_dimensions[VERTICAL_EXAMPLE_COL].width = chromo.get(
+                'excel_field_width', DEFAULT_FIELD_WIDTH)
         sheet.column_dimensions[VERTICAL_FIELD_COL].width = chromo.get(
             'excel_field_width', DEFAULT_FIELD_WIDTH)
 
-    return cranges
+    return cranges, choice_fields
 
 
 def _append_resource_ref_header(geno: RecombinantGenoDict,
@@ -1190,7 +1229,8 @@ def _populate_reference_sheet(sheet: Worksheet,
 
 def _populate_excel_e_sheet(sheet: Worksheet,
                             chromo: RecombinantChromoDict,
-                            cranges: Dict[str, Any]):
+                            cranges: Dict[str, Any],
+                            edit_using__id: bool = False):
     """
     Populate the "error" calculation excel worksheet.
 
@@ -1207,6 +1247,7 @@ def _populate_excel_e_sheet(sheet: Worksheet,
     """
     col = None
     last_error_field_num = None
+    field_offset = 1 if edit_using__id else 0
     data_num_records = chromo.get('excel_data_num_rows',
                                   chromo.get('excel_data_num_records',
                                              DEFAULT_DATA_NUM_RECORDS))
@@ -1216,7 +1257,8 @@ def _populate_excel_e_sheet(sheet: Worksheet,
         for field_num, field in fields
     }
     for field_num, field in fields:
-        _cell_row, cell_col = cell_layout(field_num, 0, chromo['excel_vertical'])
+        _cell_row, cell_col = cell_layout(
+            field_num + field_offset, 0, chromo['excel_vertical'])
         pk_field = field['datastore_id'] in chromo['datastore_primary_key']
 
         crange = cranges.get(field['datastore_id'])
@@ -1278,10 +1320,12 @@ def _populate_excel_e_sheet(sheet: Worksheet,
                 "--(TRIM({field_range})=TRIM({field_cell}))".format(
                     field_range=field_range_ref(
                         chromo['resource_name'], pk_field_num,
-                        chromo['excel_vertical']),
+                        chromo['excel_vertical'],
+                        field_offset),
                     field_cell=field_cell_ref(
                         chromo['resource_name'], pk_field_num,
-                        chromo['excel_vertical']))
+                        chromo['excel_vertical'],
+                        field_offset))
                 for pk_field_num, pk in fields
                 if pk['datastore_id'] in chromo['datastore_primary_key']
             ) + ')>1'
@@ -1300,11 +1344,12 @@ def _populate_excel_e_sheet(sheet: Worksheet,
 
         cell = field_cell_ref(
             chromo['resource_name'], field_num,
-            chromo['excel_vertical'])
+            chromo['excel_vertical'],
+            field_offset)
         fmla = '=NOT({cell}="")*(' + fmla + ')'
         for record_num in range(data_num_records):
-            record_row, record_col = cell_layout(field_num, record_num,
-                                                 chromo['excel_vertical'])
+            record_row, record_col = cell_layout(
+                field_num + field_offset, record_num, chromo['excel_vertical'])
             num = (
                 get_column_letter(record_col)
                 if chromo['excel_vertical'] else record_row
@@ -1313,7 +1358,7 @@ def _populate_excel_e_sheet(sheet: Worksheet,
                 fmla_values = {
                     datastore_id: field_cell_ref(
                         chromo['resource_name'], field_nums[datastore_id],
-                        chromo['excel_vertical']).format(num=num)
+                        chromo['excel_vertical'], field_offset).format(num=num)
                     for datastore_id in fmla_keys
                     if datastore_id in field_nums
                 }
@@ -1338,7 +1383,7 @@ def _populate_excel_e_sheet(sheet: Worksheet,
             )
         )
         if chromo['excel_vertical']:
-            status_row, status_col = field_position(field_num, True)
+            status_row, status_col = field_position(field_num, True, field_offset)
             status_col = RSTATUS_COL_NUM
             status_formula = (
                 '=IFERROR(MATCH(TRUE,INDEX({col1}{row}:{colN}{row}<>0,),)'
@@ -1389,7 +1434,8 @@ def _populate_excel_e_sheet(sheet: Worksheet,
 
 
 def _populate_excel_r_sheet(sheet: Worksheet,
-                            chromo: RecombinantChromoDict):
+                            chromo: RecombinantChromoDict,
+                            edit_using__id: bool = False):
     """
     Populate the "required" calculation excel worksheet.
 
@@ -1408,6 +1454,7 @@ def _populate_excel_r_sheet(sheet: Worksheet,
     data entry cell.
     """
     last_required_field_num = None
+    field_offset = 1 if edit_using__id else 0
     data_num_records = chromo.get('excel_data_num_rows',
                                   chromo.get('excel_data_num_records',
                                              DEFAULT_DATA_NUM_RECORDS))
@@ -1434,11 +1481,11 @@ def _populate_excel_r_sheet(sheet: Worksheet,
             if key != 'cell' and key != 'has_data')
 
         cell = field_cell_ref(chromo['resource_name'], field_num,
-                              chromo['excel_vertical'])
+                              chromo['excel_vertical'], field_offset)
 
         for record_num in range(data_num_records):
-            record_row, record_col = cell_layout(field_num, record_num,
-                                                 chromo['excel_vertical'])
+            record_row, record_col = cell_layout(
+                field_num + field_offset, record_num, chromo['excel_vertical'])
             num = (
                 get_column_letter(record_col)
                 if chromo['excel_vertical'] else record_row
@@ -1447,7 +1494,8 @@ def _populate_excel_r_sheet(sheet: Worksheet,
                 fmla_values = {
                     datastore_id: field_cell_ref(
                         chromo['resource_name'], field_nums[datastore_id],
-                        chromo['excel_vertical']).format(num=num)
+                        chromo['excel_vertical'],
+                        field_offset).format(num=num)
                     for datastore_id in fmla_keys
                     if datastore_id in field_nums
                 }
@@ -1484,7 +1532,7 @@ def _populate_excel_r_sheet(sheet: Worksheet,
             rowN=DATA_FIRST_ROW + data_num_records - 1
         )
         if chromo['excel_vertical']:
-            status_row, status_col = field_position(field_num, True)
+            status_row, status_col = field_position(field_num, True, field_offset)
             status_col = RSTATUS_COL_NUM
             status_formula = (
                 '=IFERROR(MATCH(TRUE,INDEX({col1}{row}:{colN}{row}<>0,),)'

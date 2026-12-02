@@ -1152,7 +1152,7 @@ def _template(dataset_type: str,
     """
     lc = LocalCKAN()
     org = lc.action.organization_show(id=org_name)
-    tmpl = excel_template(dataset_type, org)
+    tmpl, _cfields = excel_template(dataset_type, org)
     with open(output_file, 'w') as out:
         # type_ignore_reason: incomplete typing
         tmpl.save(out)  # type: ignore
