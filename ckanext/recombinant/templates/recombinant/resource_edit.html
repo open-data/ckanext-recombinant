@@ -291,7 +291,7 @@ filters             - Filters on page (req. for package/base_form_page.html)
     {% endfor %}
     {% if not chromo.get('display_card') and resource and 'error' not in resource %}
       {%- if ns.record_count.total > 0 -%}
-        {% snippet 'snippets/' ~ dt_settings.dt_snippet,
+        {% snippet 'snippets/recombinant_datatable.html',
                   resource_name=resource.name,
                   resource_id=resource.id,
                   owner_org=rcomb.owner_org,
