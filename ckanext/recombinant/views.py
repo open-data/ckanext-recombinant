@@ -779,7 +779,7 @@ def template(dataset_type: str, lang: str, owner_org: str) -> Union[Response, st
 
     if request.method == 'GET':
         try:
-            book = excel_template(dataset_type, org)
+            book, _cfields = excel_template(dataset_type, org)
         except RecombinantException as e:
             return abort(400, _('Unable to download template.\n%s') % e)
 
@@ -819,13 +819,13 @@ def template(dataset_type: str, lang: str, owner_org: str) -> Union[Response, st
             record_data += result['records']
 
         try:
-            book = excel_template(
+            book, cfields = excel_template(
                 dataset_type, org, edit_using__id, len(record_data), resource_name)
         except RecombinantException as e:
             return abort(400, _('Unable to download template.\n%s') % e)
 
         try:
-            append_data(book, record_data, chromo, edit_using__id)
+            append_data(book, record_data, chromo, edit_using__id, cfields)
         except RecombinantFieldError as e:
             h.flash_error(render('recombinant/snippets/outdated_error.html',
                                  extra_vars={'key_errors': str(e).replace("'", ''),
