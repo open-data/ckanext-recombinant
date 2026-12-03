@@ -393,9 +393,11 @@ def _update_triggers(lc: LocalCKAN, chromo: RecombinantChromoDict) -> List[str]:
     definitions: Dict[str, Any] = dict(chromo.get('trigger_strings', {}))
     trigger_names = []
 
-    if chromo.get('sequence_name'):
-        definitions['sequence_name'] = chromo['sequence_name']
+    definitions['sequence_name'] = 'NULL'
+    if chromo.get('datastore_create_sequence'):
+        definitions['sequence_name'] = chromo['datastore_create_sequence']
 
+    definitions['sequence_modulo_offset'] = 'NULL'
     if chromo.get('sequence_modulo_offset'):
         definitions['sequence_modulo_offset'] = chromo['sequence_modulo_offset']
 
@@ -439,6 +441,8 @@ def _update_triggers(lc: LocalCKAN, chromo: RecombinantChromoDict) -> List[str]:
 
 def _pg_value(value: Any) -> str:
     if isinstance(value, string_types):
+        if value == 'NULL':
+            return value
         return literal_string(str(value))
     if isinstance(value, int):
         return str(value)

@@ -219,36 +219,6 @@ def _load_table_definitions(urls: List[str]) -> Tuple[
                  url))
         genos[t['dataset_type']] = t
         dataset_definitions[t['dataset_type']] = url
-        if 'datastore_create_sequence' in t:
-            if t['datastore_create_sequence'] in sequence_name_definitions:
-                raise RecombinantException(
-                    'Recombinant datastore_create_sequence "%s" is already '
-                    'defined in %s. Cannot be redefined in %s.' %
-                    (t['datastore_create_sequence'],
-                        dataset_definitions[
-                            sequence_name_definitions[
-                                t['datastore_create_sequence']]],
-                        url))
-            sequence_name_definitions[
-                t['datastore_create_sequence']] = t['dataset_type']
-        if 'sequence_modulo_offset' in t:
-            if t['sequence_modulo_offset'] in sequence_modulo_offset_definitions:
-                raise RecombinantException(
-                    'Recombinant sequence_modulo_offset "%s" is already '
-                    'defined in %s. Cannot be redefined in %s.' %
-                    (t['sequence_modulo_offset'],
-                     dataset_definitions[
-                         sequence_modulo_offset_definitions[
-                             t['sequence_modulo_offset']]],
-                     url))
-            sequence_modulo_offset_definitions[
-                t['sequence_modulo_offset']] = t['dataset_type']
-        elif 'datastore_create_sequence' in t:
-            log.warning(
-                'Recombinant dataset_type "%s" has defined datastore_create_sequence '
-                '"%s", but has not defined a sequence_modulo_offset. It is '
-                'recommended to define a unqiue sequence_modulo_offset.' %
-                (t['dataset_type'], t['datastore_create_sequence']))
 
         for chromo in t['resources']:
             if chromo['resource_name'] in resource_definitions:
@@ -258,6 +228,34 @@ def _load_table_definitions(urls: List[str]) -> Tuple[
                     (chromo['resource_name'],
                      resource_definitions[chromo['resource_name']],
                      url))
+            if 'datastore_create_sequence' in chromo:
+                if chromo['datastore_create_sequence'] in sequence_name_definitions:
+                    raise RecombinantException(
+                        'Recombinant datastore_create_sequence "%s" is already '
+                        'defined in %s. Cannot be redefined in %s.' %
+                        (chromo['datastore_create_sequence'],
+                         resource_definitions[sequence_name_definitions[
+                            chromo['datastore_create_sequence']]],
+                         url))
+                sequence_name_definitions[
+                    chromo['datastore_create_sequence']] = chromo['resource_name']
+            if 'sequence_modulo_offset' in chromo:
+                if chromo['sequence_modulo_offset'] in sequence_modulo_offset_definitions:
+                    raise RecombinantException(
+                        'Recombinant sequence_modulo_offset "%s" is already '
+                        'defined in %s. Cannot be redefined in %s.' %
+                        (t['sequence_modulo_offset'],
+                         resource_definitions[sequence_modulo_offset_definitions[
+                            chromo['sequence_modulo_offset']]],
+                         url))
+                sequence_modulo_offset_definitions[
+                    chromo['sequence_modulo_offset']] = chromo['resource_name']
+            elif 'datastore_create_sequence' in chromo:
+                log.warning(
+                    'Recombinant resource "%s" has defined datastore_create_sequence '
+                    '"%s", but has not defined a sequence_modulo_offset. It is '
+                    'recommended to define a unqiue sequence_modulo_offset.' %
+                    (chromo['resource_name'], chromo['datastore_create_sequence']))
             if (
               'published_resource_id' in chromo and
               chromo['published_resource_id'] in published_resource_definitions):
@@ -272,8 +270,6 @@ def _load_table_definitions(urls: List[str]) -> Tuple[
             chromo['dataset_type'] = t['dataset_type']
             if 'target_dataset' in t:
                 chromo['target_dataset'] = t['target_dataset']
-            if 'datastore_create_sequence' in t:
-                chromo['sequence_name'] = t['datastore_create_sequence']
             if 'sequence_modulo_offset' in t:
                 chromo['sequence_modulo_offset'] = t['sequence_modulo_offset']
             if is_url:
