@@ -278,6 +278,15 @@ def _load_table_definitions(urls: List[str]) -> Tuple[
                 chromo['_path'] = os.path.split(p)[0]
             if isinstance(chromo['datastore_primary_key'], str):
                 chromo['datastore_primary_key'] = [chromo['datastore_primary_key']]
+            chromo['revision_table'] = chromo.get('revision_table', False)
+            if chromo['revision_table']:
+                tbl = chromo['resource_name'].replace('__revisions', '')
+                if tbl not in chromos:
+                    raise RecombinantException(
+                        'Revision resource tbale "%s" is trying to reference a '
+                        'non-existant resource "%s"' %
+                        (chromo['resource_name'], tbl))
+                chromos[tbl]['revisions_pointer'] = chromo['resource_name']
             chromo['excel_template'] = chromo.get('excel_template', True)
             chromo['create_form'] = chromo.get('create_form', False)
             chromo['edit_form'] = chromo.get('edit_form', False)

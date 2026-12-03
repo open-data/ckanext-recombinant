@@ -1,5 +1,5 @@
 from six import string_types
-from uuid import UUID
+from uuid import UUID, uuid5
 from ckan.plugins.toolkit import _, chained_action, h, side_effect_free
 
 from typing import Dict, Any, List, Tuple
@@ -16,6 +16,7 @@ from sqlalchemy import and_, text as sa_text
 from ckanapi import LocalCKAN, NotFound, ValidationError, NotAuthorized
 from ckan.logic import get_or_bust
 from ckan.model.resource import Resource
+from ckan.model.package import Package
 from ckan.model.group import Group
 from ckan.common import asbool
 
@@ -35,11 +36,18 @@ from ckanext.recombinant.errors import (
 from ckanext.recombinant.datatypes import datastore_type
 from ckanext.recombinant.helpers import _read_choices_file
 
+RECOMBINANT_UUID_NAMESPACE = UUID('7f3c2a91-8e64-4b5d-a0c7-91e2f6b834ad')
+
 
 def recombinant_create(context: Context, data_dict: DataDict):
     '''
     Create a dataset with datastore table(s) for an organization and
     recombinant dataset type.
+
+    NOTE: creates deterministic UUIDs for resources and datasets.
+          - resources: owner_org + resource_name + "_r"
+          - revisions: suffixed with "__revisions"
+          - datasets: owner_org + dataset_type + "_d"
 
     :param dataset_type: recombinant dataset type
     :param owner_org: organization name or id
@@ -51,16 +59,51 @@ def recombinant_create(context: Context, data_dict: DataDict):
             {'owner_org': _("dataset type %s already exists for this organization") %
              data_dict['dataset_type']})
 
-    resources = [
+    resource_ids = {}
+    resources = []
+    for chromo in geno['resources']:
+        gen_id = str(uuid5(RECOMBINANT_UUID_NAMESPACE,
+                           f"{data_dict['owner_org']}_{chromo['resource_name']}_r"))
+        resource_ids[chromo['resource_name']] = gen_id
+        if chromo['revision_table']:
+            tbl = chromo['resource_name'].replace('__revisions', '')
+            if tbl not in resource_ids:
+                raise ValidationError(
+                    {'revision_table': _("Could not find the resource "
+                                         "by the name of %s to revise.") % tbl})
+            gen_id = resource_ids[tbl] + '__revisions'
+            resource_ids[chromo['resource_name']] = gen_id
         # dummy url for old ckan compatibility reasons
-        dict(_resource_fields(chromo), url='http://')
-        for chromo in geno['resources']]
+        resources.append(dict(_resource_fields(chromo), url='http://', id=gen_id))
+
+    gen_id = str(uuid5(RECOMBINANT_UUID_NAMESPACE,
+                       f"{data_dict['owner_org']}_{data_dict['dataset_type']}_d"))
+
+    # check to make sure none of the IDs already exist...
+    for rname, rid in resource_ids.items():
+        if Resource.get(rid):
+            raise ValidationError(
+                {'resources': _("Resource already exists for {rname}. Please contact "
+                                "<a href='mailto:{support}'>{support}</a> "
+                                "for assistance.").format(
+                                    rname=rname,
+                                    support=h.support_email_address()
+                                )})
+    if Package.get(gen_id):
+        raise ValidationError(
+            {'dataset': _("Dataset already exists for {dtype}. Please contact "
+                          "<a href='mailto:{support}'>{support}</a> "
+                          "for assistance.").format(
+                              dtype=data_dict['dataset_type'],
+                              support=h.support_email_address()
+                          )})
 
     dataset = lc.action.package_create(
         type=data_dict['dataset_type'],
         owner_org=data_dict['owner_org'],
         resources=resources,
-        **_dataset_fields(geno))
+        **_dataset_fields(geno),
+        id=gen_id)
 
     dataset = _update_dataset(lc, geno, dataset)
     return _update_datastore(lc, geno, dataset)
@@ -130,6 +173,7 @@ def recombinant_show(context: Context, data_dict: DataDict) -> RecombinantDict:
         out['metadata_correct'] = metadata_correct
 
         out['shortname'] = r.get('shortname', resource['description'])
+        out['revision_table'] = r['revision_table']
 
         try:
             ds = lc.action.datastore_search(

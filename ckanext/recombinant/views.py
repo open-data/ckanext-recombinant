@@ -593,11 +593,11 @@ def delete_selected_records(resource_name: str,
                 found = result['records'] if result else None
                 if not found:
                     h.flash_error(_('No matching records found "%s"') %
-                                  '", "'.join(pk_string))
+                                  pk_string)
                     has_errors = True
                 if found and len(found) > 1:
                     h.flash_error(_('Multiple matching records found for "%s"') %
-                                  '", "'.join(pk_string))
+                                  pk_string)
                     has_errors = True
                 if found and pk_string not in pks_to_delete:
                     pks_to_delete.append(pk_string)

@@ -96,6 +96,8 @@ class RecombinantChromoDict(TypedDict, total=False):
     '''
     title: Required[str]
     resource_name: Required[str]
+    revision_table: Required[bool]
+    revisions_pointer: str
     dataset_type: Required[str]
     target_dataset: Required[str]
     _url_path: str
