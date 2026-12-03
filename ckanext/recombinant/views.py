@@ -79,11 +79,6 @@ from ckanext.datastore.backend.postgres import (
 
 from ckanapi import NotFound, LocalCKAN
 
-# TODO: DEPRECATED: REMOVE AFTER FULL PD DATATABLES QA
-import datetime
-from pytz import timezone, utc
-this_tz = timezone('America/Montreal')
-
 
 KEY_ERROR_MATCH = re.compile('"([^"]*)"')
 
@@ -1317,8 +1312,6 @@ def preview_table(resource_name: str,
     dt_fields = []
     dt_edit_keys = []
     dt_fkids = {}
-    # TODO: DEPRECATED: REMOVE AFTER FULL RECOMBINANT DATATABLES QA
-    dt_template = 'recombinant_datatable_depr.html'
     for f in pk_field_dicts:
         pk_labels.append(h.recombinant_language_text(f['label']))
     if view_context.chromo.get('display_card') and view_context.resource:
@@ -1411,17 +1404,6 @@ def preview_table(resource_name: str,
                         dt_fkids[resource_names[fk['child_table']]] = dict(
                             (fk['parent_columns'][fk_ci], fk_cc)
                             for fk_ci, fk_cc in enumerate(fk['child_columns']))
-        # TODO: DEPRECATED: REMOVE AFTER FULL RECOMBINANT DATATABLES QA
-        try:
-            user_dict = get_action('user_show')({'ignore_auth': True}, {'id': g.user})
-        except (NotFound, RuntimeError):
-            user_dict = {}
-        enable_new_template = config['ckanext.recombinant.enable_datatable_enhanced']
-        if not enable_new_template:
-            enable_new_template = user_dict.get('opt_in_features__pd_datatables',
-                                                enable_new_template)
-        dt_template = 'recombinant_datatable.html' if enable_new_template \
-            else 'recombinant_datatable_depr.html'
 
     return render('recombinant/resource_edit.html',
                   extra_vars=dict(template_vars,
@@ -1443,7 +1425,6 @@ def preview_table(resource_name: str,
                                       'foreign_keys': dt_fkids,
                                       'edit_keys': dt_edit_keys,
                                       'ds_fields': dt_fields,
-                                      'dt_snippet':  dt_template,
                                       '_id_field': _get_id_field_dict(),
                                   }))
 
@@ -2481,187 +2462,3 @@ def datatable(resource_name: str, resource_id: str) -> Union[str, Response]:
         'iTotalDisplayRecords': response.get('total', 0),
         'aaData': aadata,
     })
-
-
-# TODO: DEPRECATED: REMOVE AFTER FULL PD DATATABLES QA
-@recombinant.route('/datatable_depr/<resource_name>/<resource_id>',
-                   methods=['POST'])
-@csrf.exempt
-def datatable_depr(resource_name: str, resource_id: str) -> Union[str, Response]:
-    params = parse_params(request.form)
-    # type_ignore_reason: datatable param draw is int
-    draw = int(params['draw'])  # type: ignore
-    search_text = str(params['search[value]'])
-    dt_query = str(params['dt_query'])
-    if dt_query and not search_text:
-        search_text = dt_query
-    # type_ignore_reason: datatable param start is int
-    offset = int(params['start'])  # type: ignore
-    # type_ignore_reason: datatable param length is int
-    limit = int(params['length'])  # type: ignore
-
-    chromo = get_chromo(resource_name)
-    lc = LocalCKAN(username=g.user)
-    try:
-        unfiltered_response = lc.action.datastore_search(
-            resource_id=resource_id,
-            limit=1,
-        )
-    except NotAuthorized:
-        # datatables js can't handle any sort of error response
-        # return no records instead
-        return json.dumps({
-            'draw': draw,
-            'iTotalRecords': -1,  # with a hint that something is wrong
-            'iTotalDisplayRecords': -1,
-            'aaData': [],
-        })
-
-    can_edit = h.check_access('resource_update', {'id': resource_id})
-    cols = []
-    fids = []
-    if chromo.get('edit_using__id'):
-        cols.append('_id')
-        fids.append('_id')
-    for f in chromo['fields']:
-        if f.get('published_resource_computed_field', False):
-            continue
-        cols.append(f['datastore_id'])
-        fids.append(f['datastore_id'])
-    # Select | (Edit) | ...
-    prefix_cols = 2 if chromo.get('edit_form', False) and can_edit else 1
-
-    sort_list = []
-    i = 0
-    while True:
-        if 'order[%d][column]' % i not in params:
-            break
-        # type_ignore_reason: datatable param 'order[%d][column] is int
-        sort_by_num = int(params['order[%d][column]' % i])  # type: ignore
-        sort_order = (
-            'desc' if params['order[%d][dir]' % i] == 'desc'
-            else 'asc')
-        sort_list.append(
-            cols[sort_by_num - prefix_cols] + ' ' + sort_order + ' nulls last')
-        i += 1
-
-    response = lc.action.datastore_search(
-        q=search_text,
-        resource_id=resource_id,
-        offset=offset,
-        limit=limit,
-        sort=', '.join(sort_list),
-    )
-
-    aadata = [
-        ['<input type="checkbox">'] +
-        [datatablify(row.get(colname, ''), colname, chromo) for colname in cols]
-        for row in response['records']]
-
-    if chromo.get('edit_form', False) and can_edit:
-        res = lc.action.resource_show(id=resource_id)
-        pkg = lc.action.package_show(id=res['package_id'])
-        pkids = [fids.index(k) for k in aslist(chromo['datastore_primary_key'])]
-        for row in aadata:
-            row.insert(1, (
-                    '<a href="{0}" aria-label="' + _("Edit") + '">'
-                    '<i class="fa fa-lg fa-edit" aria-hidden="true"></i></a>').format(
-                    h.url_for(
-                        'recombinant.update_record',
-                        owner_org=pkg['organization']['name'],
-                        resource_name=resource_name,
-                        pk=_url_part_escape(row[1]) if
-                        chromo.get('edit_using__id') else
-                        ','.join(_url_part_escape(row[i+1]) for i in pkids)
-                    )
-                )
-            )
-
-    return json.dumps({
-        'draw': draw,
-        'iTotalRecords': unfiltered_response.get('total', 0),
-        'iTotalDisplayRecords': response.get('total', 0),
-        'aaData': aadata,
-    })
-
-
-# TODO: DEPRECATED: REMOVE AFTER FULL PD DATATABLES QA
-def _url_part_escape(orig: str) -> str:
-    """
-    simple encoding for url-parts where all non-alphanumerics are
-    wrapped in e.g. _xxyyzz_ blocks w/hex UTF-8 xx, yy, zz values
-
-    used for safely including arbitrary unicode as part of a url path
-    all returned characters will be in [a-zA-Z0-9_-]
-    """
-    return '_'.join(
-        codecs.encode(s.encode('utf-8'), 'hex').decode('ascii') if i % 2 else s
-        for i, s in enumerate(
-            re.split(r'([^-a-zA-Z0-9]+)', orig)
-        )
-    )
-
-
-# TODO: DEPRECATED: REMOVE AFTER FULL PD DATATABLES QA
-def datatablify(v: Any, colname: str, chromo: RecombinantChromoDict) -> str:
-    '''
-    format value from datastore v for display in a datatable preview
-    '''
-    chromo_field = None
-    for f in chromo['fields']:
-        if f['datastore_id'] == colname:
-            chromo_field = f
-            break
-    if v is None:
-        return ''
-    if v is True:
-        return 'TRUE'
-    if v is False:
-        return 'FALSE'
-    if isinstance(v, list):
-        return ', '.join(str(e) for e in v)
-    if colname in ('record_created', 'record_modified') and v:
-        return _date_str_to_datetime(v).replace(tzinfo=utc).astimezone(
-            this_tz).strftime('%Y-%m-%d %H:%M:%S %Z')
-    if chromo_field and chromo_field.get('datastore_type') == 'money':
-        if isinstance(v, str) and '$' in v:
-            return v
-        return '${:,.2f}'.format(v)
-    return str(v)
-
-
-# TODO: DEPRECATED: REMOVE AFTER FULL PD DATATABLES QA
-# copied from ckan 2.6 branch
-# https://github.com/open-data/ckan
-# /blob/ee0a94c97f8988e78c9b1f92f92adb5c26884841/ckan/lib/helpers.py#L1245
-def _date_str_to_datetime(date_str: str) -> 'datetime.datetime':
-    '''
-    Convert ISO-like formatted datestring to datetime object.
-
-    This function converts ISO format date- and datetime-strings into
-    datetime objects.  Times may be specified down to the microsecond.  UTC
-    offset or timezone information may **not** be included in the string.
-    Note - Although originally documented as parsing ISO date(-times), this
-           function doesn't fully adhere to the format.  This function will
-           throw a ValueError if the string contains UTC offset information.
-           So in that sense, it is less liberal than ISO format.  On the
-           other hand, it is more liberal of the accepted delimiters between
-           the values in the string.  Also, it allows microsecond precision,
-           despite that not being part of the ISO format.
-    '''
-
-    time_tuple = re.split(r'[^\d]+', date_str, maxsplit=5)
-
-    # Extract seconds and microseconds
-    if len(time_tuple) >= 6:
-        m = re.match(r'(?P<seconds>\d{2})(\.(?P<microseconds>\d+))?$',
-                     time_tuple[5])
-        if not m:
-            raise ValueError('Unable to parse %s as seconds.microseconds' %
-                             time_tuple[5])
-        seconds = int(m.groupdict()['seconds'])
-        microseconds = int((str(m.groupdict(0).get('microseconds')) + '00000')[0:6])
-        time_tuple = time_tuple[:5] + [seconds, microseconds]
-
-    # type_ignore_reason: typchecker can't guess number of arguments
-    return datetime.datetime(*map(int, time_tuple))  # type: ignore
