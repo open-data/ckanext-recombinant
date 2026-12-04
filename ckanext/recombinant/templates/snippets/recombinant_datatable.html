@@ -1,12 +1,25 @@
 {#
-  NOTE: we use as much functional programming here for Datatables as possible
-        in order to keep things somewhat synchronous and stateless. With re-drawing
-        and re-initializing the table, a full object model can get expensive and
-        unpredictable.
+Custom DataTables for Recombinant Schemas.
+
+NOTE: we use as much functional programming here for Datatables as possible
+      in order to keep things somewhat synchronous and stateless. With re-drawing
+      and re-initializing the table, a full object model can get expensive and
+      unpredictable.
+
+geno                - The Recombinant Geno dict
+chromo              - The Recombinant Chromo dict
+choice_fields       - Dict of choice fields
+resource_name       - String of the resource_name from the Chromo
+resource_id         - UUID of the CKAN Resource
+owner_org           - Org name the Resource/Dataset belongs to
+primary_keys        - List of primary key IDs
+foreign_keys        - List of foreign key IDs
+edit_keys           - List of field IDs to edit by (either _id ot the pks)
+_id_field           - Dict of the _id field
+dataset_type        - The dataset type
+ds_fields           - The Chromo datastore fields
 #}
 {% set lang = h.lang() or 'en' %}
-{% set geno = h.recombinant_get_geno(dataset_type) %}
-{% set chromo = h.recombinant_get_chromo(resource_name) %}
 {% set can_edit = h.check_access('resource_update', {'id': resource_id}) %}
 {% set editor_enabled = h.enable_datatable_editor() %}
 {%- set _id_label = _id_field['label'] -%}
@@ -15,7 +28,6 @@
   {% do fk_links.update({_res_name: h.url_for('recombinant.preview_table', resource_name=_res_name, owner_org=owner_org)}) %}
 {% endfor  %}
 {% set magic_priority_no_field_should_be_below = 2 %}
-{% set choice_fields = h.recombinant_choice_fields(resource_name, org_name=owner_org) %}
 {% set nonEditableCols = ['record_created', 'record_modified', 'user_modified'] %}
 {% set tableStyles = {
     'header': {
@@ -255,5 +267,7 @@
      data-module-is_editable='{{ (chromo.edit_form and can_edit)|tojson }}'
      data-module-edit_using__id='{{ chromo.edit_using__id|tojson }}'
      data-module-show_preview_button='{{ g.userobj.sysadmin|tojson }}'
-     data-module-record_preview_uri="{{- h.url_for('recombinant.preview_record', resource_name=resource_name, owner_org=owner_org, _id='') -}}">
+     data-module-record_preview_uri="{{- h.url_for('recombinant.preview_record', resource_name=resource_name, owner_org=owner_org, _id='') -}}"
+     data-module-is_revisable='{{ (False if not chromo.get("revisions_pointer") else True)|tojson }}'
+     data-module-record_revisions_uri="{{- h.url_for('recombinant.record_revisions', resource_name=resource_name, owner_org=owner_org, _id='REPLACE') -}}">
 </div>

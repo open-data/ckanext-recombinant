@@ -292,6 +292,9 @@ filters             - Filters on page (req. for package/base_form_page.html)
     {% if not chromo.get('display_card') and resource and 'error' not in resource %}
       {%- if ns.record_count.total > 0 -%}
         {% snippet 'snippets/recombinant_datatable.html',
+                  geno=geno,
+                  chromo=chromo,
+                  choice_fields=choice_fields,
                   resource_name=resource.name,
                   resource_id=resource.id,
                   owner_org=rcomb.owner_org,

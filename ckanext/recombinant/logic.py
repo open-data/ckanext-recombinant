@@ -2,7 +2,7 @@ from six import string_types
 from uuid import UUID, uuid5
 from ckan.plugins.toolkit import _, chained_action, h, side_effect_free
 
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Tuple, Union
 from ckan.types import Context, DataDict, Action, ChainedAction
 from ckanext.recombinant.types import (
     RecombinantGenoDict,
@@ -399,7 +399,7 @@ def _update_datastore(lc: LocalCKAN,
                     new_fields.append(f)
                 fields = new_fields
 
-        trigger_names = _update_triggers(lc, chromo)
+        trigger_names = _update_triggers(lc, chromo, geno)
 
         chromo_foreign_keys = chromo.get('datastore_foreign_keys', None)
         foreign_keys = {}
@@ -429,21 +429,36 @@ def _update_datastore(lc: LocalCKAN,
             primary_key=chromo.get('datastore_primary_key', []),
             foreign_keys=foreign_keys,
             indexes=indices,
-            triggers=[{'function': str(f)} for f in trigger_names],
+            triggers=[{'function': str(f)} for f
+                      in trigger_names['BEFORE INSERT OR UPDATE']],
+            delete_triggers=[{'function': str(f)} for f
+                             in trigger_names['BEFORE DELETE']],
             force=True)
+        if chromo.get('custom_indices'):
+            custom_indices = chromo['custom_indices'].format(
+                index_name=resource_id.replace('-', '_'),
+                table_name=identifier(resource_id))
+            # type_ignore_reason: incomplete typing
+            backend: DatastorePostgresqlBackend = DatastoreBackend.\
+                get_active_backend()  # type: ignore
+            with backend._get_write_engine().begin() as connection:
+                connection.execute(sa_text(custom_indices))
 
 
-def _update_triggers(lc: LocalCKAN, chromo: RecombinantChromoDict) -> List[str]:
+def _update_triggers(lc: LocalCKAN, chromo: RecombinantChromoDict,
+                     geno: RecombinantGenoDict) -> Dict[str, List[str]]:
     definitions: Dict[str, Any] = dict(chromo.get('trigger_strings', {}))
-    trigger_names = []
+    trigger_names = {
+        'BEFORE INSERT OR UPDATE': [],
+        'BEFORE DELETE': [],
+    }
 
     definitions['sequence_name'] = 'NULL'
-    if chromo.get('datastore_create_sequence'):
-        definitions['sequence_name'] = chromo['datastore_create_sequence']
-
     definitions['sequence_modulo_offset'] = 'NULL'
-    if chromo.get('sequence_modulo_offset'):
-        definitions['sequence_modulo_offset'] = chromo['sequence_modulo_offset']
+    if chromo.get('use_sequence') and geno.get('datastore_create_sequences'):
+        definitions['sequence_name'] = chromo['use_sequence']
+        definitions['sequence_modulo_offset'] = geno[
+            'datastore_create_sequences'][chromo['use_sequence']]
 
     for f in chromo['fields']:
         if 'choices' in f:
@@ -461,13 +476,15 @@ def _update_triggers(lc: LocalCKAN, chromo: RecombinantChromoDict) -> List[str]:
                         name=f['datastore_id']))
             definitions[f['datastore_id']] = sorted(_read_choices_file(chromo, f))
 
-    for tr in chromo.get('triggers', []):
-        if isinstance(tr, dict):
-            if len(tr) != 1:
+    def _maybe_create_psql_func(trigger_definition: Union[Dict[str, str], str],
+                                trigger_type: str):
+        if isinstance(trigger_definition, dict):
+            if len(trigger_definition) != 1:
                 raise RecombinantConfigurationError(
-                    "inline trigger may have only one key: " + repr(tr.keys()))
-            ((trname, trcode),) = tr.items()
-            trigger_names.append(trname)
+                    "inline trigger may have only one key: " + repr(
+                        trigger_definition.keys()))
+            ((trname, trcode),) = trigger_definition.items()
+            trigger_names[trigger_type].append(trname)
             try:
                 lc.action.datastore_function_create(
                     name=str(trname),
@@ -479,7 +496,14 @@ def _update_triggers(lc: LocalCKAN, chromo: RecombinantChromoDict) -> List[str]:
             except NotAuthorized:
                 pass  # normal users won't be able to reset triggers
         else:
-            trigger_names.append(tr)
+            trigger_names[trigger_type].append(trigger_definition)
+
+    for tr in chromo.get('triggers', []):
+        _maybe_create_psql_func(tr, 'BEFORE INSERT OR UPDATE')
+
+    for tr in chromo.get('delete_triggers', []):
+        _maybe_create_psql_func(tr, 'BEFORE DELETE')
+
     return trigger_names
 
 
