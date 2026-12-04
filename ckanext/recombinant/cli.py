@@ -722,13 +722,17 @@ def _create_triggers(dataset_types: Optional[List[str]],
     lc = LocalCKAN()
     for dtype in _expand_dataset_types(dataset_types, all_types):
         geno = get_geno(dtype)
-        if seq := geno.get('datastore_create_sequence'):
+        if seqs := geno.get('datastore_create_sequences'):
             lc = LocalCKAN()
-            lc.action.datastore_sequence_create(name=seq, if_not_exists=True)
+            for seq in seqs.keys():
+                lc.action.datastore_sequence_create(name=seq, if_not_exists=True)
         for chromo in geno['resources']:
-            _update_triggers(lc, chromo)
+            trigger_names = _update_triggers(lc, chromo, geno)
             if verbose:
-                click.echo('Updated triggers for %s' % chromo['resource_name'])
+                click.echo('Updated triggers for %s:' % chromo['resource_name'])
+                for tt, tns in trigger_names.items():
+                    for tn in tns:
+                        click.echo('    %s [  %s  ]' % (tn, tt))
 
 
 def _remove_empty(dataset_types: Optional[List[str]],

@@ -588,11 +588,11 @@ def delete_selected_records(resource_name: str,
                 found = result['records'] if result else None
                 if not found:
                     h.flash_error(_('No matching records found "%s"') %
-                                  '", "'.join(pk_string))
+                                  pk_string)
                     has_errors = True
                 if found and len(found) > 1:
                     h.flash_error(_('Multiple matching records found for "%s"') %
-                                  '", "'.join(pk_string))
+                                  pk_string)
                     has_errors = True
                 if found and pk_string not in pks_to_delete:
                     pks_to_delete.append(pk_string)
@@ -2462,3 +2462,84 @@ def datatable(resource_name: str, resource_id: str) -> Union[str, Response]:
         'iTotalDisplayRecords': response.get('total', 0),
         'aaData': aadata,
     })
+
+
+@recombinant.route('/recombinant/<resource_name>/<owner_org>/<_id>/revisions',
+                   methods=['GET'])
+def record_revisions(resource_name: str,
+                     owner_org: str,
+                     _id: str) -> Union[str, Response]:
+    """
+    View a record's revisions.
+
+    NOTE: always review by record _id
+    """
+    if not g.user:
+            return h.redirect_to('user.login')
+
+    lc = LocalCKAN(username=g.user, context={'ignore_auth': True})
+    try:
+        view_context = _get_recombinant_view_context_vars(
+            lc, resource_name, owner_org)
+    except RecombinantViewNotFound as e:
+        return abort(404, str(e))
+
+    if view_context.organization['name'] != owner_org:
+        return h.redirect_to('recombinant.record_revisions',
+                             resource_name=resource_name,
+                             owner_org=view_context.organization['name'],
+                             _id=_id)
+
+    if (
+        not h.check_access('datastore_search',
+                           {'resource_id': view_context.resource['id']})
+    ):
+        return abort(403, _('Not authorized to view resource.'))
+
+    if not view_context.chromo.get('revisions_pointer'):
+        return abort(404, _('%s records do not support Revisions.') %
+                     _(view_context.chromo['title']))
+
+    template_vars = {
+        'rcomb': view_context.rcomb,
+        'geno': view_context.geno,
+        'chromo': view_context.chromo,
+        'pk_fields': view_context.pk_fields,
+        'choice_fields': view_context.choice_fields,
+        'dataset': view_context.dataset,
+        'resource': view_context.resource,
+        'organization': view_context.organization,
+    }
+
+    _id_val = _url_part_unescape(_id)
+    filters = {'_id': _id_val}
+    rev_filters = {'original_open_canada_id': _id_val}
+    record = None
+    revisions = None
+
+    try:
+        result = lc.action.datastore_search(
+            resource_id=view_context.resource['id'], filters=filters, limit=1)
+        if len(result['records']) == 0:
+            return abort(404, _('Record %s not found for Organization %s') %
+                         (_id_val))
+        record = result['records'][0]
+    except NotAuthorized:
+        return abort(403, _('Unauthorized to read resource %s') %
+                     view_context.resource['id'])
+
+    try:
+        result = lc.action.datastore_search(
+            resource_id=f"{view_context.resource['id']}__revisions",
+            filters=rev_filters, limit=50, sort='revision_number desc')
+        revisions = result['records']
+    except (ValidationError, NotFound):
+        return abort(404, _('Revisions table not found for "%s"') %
+                     view_context.resource['id'])
+
+    return render('recombinant/record_revisions.html',
+                    extra_vars=dict(template_vars,
+                                    _id=_id,
+                                    _id_field=_get_id_field_dict(),
+                                    record=record,
+                                    revisions=revisions))
