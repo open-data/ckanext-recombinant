@@ -102,6 +102,7 @@ class RecombinantChromoDict(TypedDict, total=False):
     _path: str
     published_resource_id: str
     excel_template: Required[bool]
+    excel_vertical: Required[bool]
     create_form: Required[bool]
     edit_form: Required[bool]
     edit_using__id: Required[bool]
