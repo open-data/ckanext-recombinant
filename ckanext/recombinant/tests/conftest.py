@@ -3,6 +3,7 @@ from ckan.tests.helpers import reset_db
 from ckan.lib.search import clear_all
 
 from ckan import model
+from ckan.plugins import plugin_loaded
 from ckanext.recombinant.cli import _create_triggers
 from ckan.cli.db import _run_migrations
 from ckanapi import LocalCKAN
@@ -47,8 +48,9 @@ def pytest_collection_finish(session: Session) -> None:
         print('Creating ckanext-security tables...')
         security_db_setup()
 
-    print('Running Activity plugin migrations...')
-    _run_migrations('activity')
+    if plugin_loaded('activity'):
+        print('Running Activity plugin migrations...')
+        _run_migrations('activity')
 
     print('Creating some testing database trigger functions...')
     lc = LocalCKAN()
