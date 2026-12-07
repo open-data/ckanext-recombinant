@@ -1489,7 +1489,7 @@ function load_pd_datatable(CKAN_MODULE, HAS_TRANSLATIONS){
         extend: "selected",
         name: "recordRevisionsButton",
         text: '<i aria-hidden="true" class="fas fa-history"></i>&nbsp;' + recordRevisionsButtonLabel,
-        className: 'pd-datatable-btn pd-datatable-btn-revisions btn-info',
+        className: 'pd-datatable-btn pd-datatable-btn-revisions btn-secondary',
         enabled: false,
         action: function(e, dt, node, config){
           // NOTE: always revise by _id

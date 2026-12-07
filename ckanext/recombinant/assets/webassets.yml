@@ -35,3 +35,10 @@ recombinant_datatables_js:
     preload:
       - base/main  # need ckan JS and jQuery
   output: recombinant/%(version)s_recombinant_datatables.js
+
+# https://cdn.jsdelivr.net/npm/microdiff@1.6.0/+esm
+recombinant_revisions:
+  contents:
+    - vendor/microdiff.min.js
+    - build/recombinant_revisions.min.js
+  output: recombinant/%(version)s_recombinant_revisions.js
