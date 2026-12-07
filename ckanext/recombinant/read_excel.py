@@ -1,5 +1,4 @@
 import re
-from copy import copy
 from itertools import takewhile
 
 from openpyxl import load_workbook
@@ -21,6 +20,9 @@ HEADER_ROWS_V3 = 5
 HEADER_COLS_V3 = 2  # B
 
 HORIZONTAL_COL_OFFSET = 2
+
+SIGNAL_MATCH = re.compile(r'v(?P<version>\d+)-(?P<method>update|insert|upsert)-'
+                          r'(?P<layout>horizontal|vertical)')
 
 
 def read_excel(f: Union[str, FlaskFileStorage, FieldStorage],
@@ -67,11 +69,17 @@ def read_excel(f: Union[str, FlaskFileStorage, FieldStorage],
         # type_ignore_reason: incomplete typing
         next(rowiter)  # skip title
         next(rowiter)  # skip field labels
+        #
+        # NOTE: the "meta" row contains:
+        #       ColA: signal
+        #       ColB: owner_org (org name)
+        #       ColC+: datastore field IDs
+        #
         meta_row = list(takewhile(
             lambda c: c.value is not None,
             next(rowiter)
         ))
-        names_row = copy(meta_row)
+        names_row = list(meta_row)
 
         org_name = meta_row[1].value
         sig = meta_row[0].value
@@ -90,12 +98,8 @@ def read_excel(f: Union[str, FlaskFileStorage, FieldStorage],
         #   1. version code (e.g. v3)
         #   2. method (update, insert, or upsert)
         #   3. template layout (horizontal or vertical)
-        sigs = str(sig).split('-')
-        try:
-            version = int(sigs[0].replace('v', ''))
-            exc_method = sigs[1]
-            template_layout = sigs[2]
-        except (IndexError, TypeError):
+        sig_match = re.fullmatch(SIGNAL_MATCH, str(sig))
+        if not sig_match:
             raise BadExcelData(
                 _("This template is out of date. "
                   "Please try copying your data into the latest "
@@ -103,6 +107,9 @@ def read_excel(f: Union[str, FlaskFileStorage, FieldStorage],
                   "problem continues, send your Excel file to "
                   "{support} so we may investigate.").format(
                       support=h.support_email_address()))
+        version = int(sig_match.group('version'))
+        exc_method = sig_match.group('method')
+        template_layout = sig_match.group('layout')
 
         # type_ignore_reason: incomplete typing
         next(rowiter)  # skip status row

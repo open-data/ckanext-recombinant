@@ -788,17 +788,6 @@ def _populate_excel_sheet(book: Workbook,
         if chromo['excel_vertical'] and 'excel_row_height' in field:
             sheet.row_dimensions[field_row].height = field['excel_row_height']
 
-        # if (
-        #     chromo['excel_vertical'] and
-        #     get_column_letter(field_col + 1) != DATA_FIRST_COL
-        # ):
-        #     continue
-        # if (
-        #     not chromo['excel_vertical'] and
-        #     field_row != EXAMPLE_ROW
-        # ):
-        #     continue
-
         validation_range = record_validation_range(field_num, data_num_records,
                                                    chromo['excel_vertical'],
                                                    field_offset)
