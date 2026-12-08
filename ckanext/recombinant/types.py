@@ -96,6 +96,8 @@ class RecombinantChromoDict(TypedDict, total=False):
     '''
     title: Required[str]
     resource_name: Required[str]
+    revision_table: Required[bool]
+    revisions_pointer: str
     dataset_type: Required[str]
     target_dataset: Required[str]
     _url_path: str
@@ -110,8 +112,8 @@ class RecombinantChromoDict(TypedDict, total=False):
     fields: Required[List[RecombinantFieldDict]]
     datastore_primary_key: Required[List[str]]
     datastore_indexes: Required[Union[str, List[str]]]
-    sequence_name: str
-    sequence_modulo_offset: int
+    custom_indices: str
+    use_sequence: str
     org_specific_fields: List[str]
     datastore_constraint_error_templates: Dict[str, str]
     datastore_constraint_errors: Dict[str, str]
@@ -127,12 +129,11 @@ class RecombinantGenoDict(TypedDict, total=False):
     '''
     dataset_type: Required[str]
     target_dataset: Required[str]
+    datastore_create_sequences: Dict[str, int]
     title: Required[str]
     shortname: str
     notes: Required[str]
     template_version: int
-    datastore_create_sequence: str
-    sequence_modulo_offset: int
     portal_type: Required[str]
     collection: Required[str]
     resources: Required[List[RecombinantChromoDict]]

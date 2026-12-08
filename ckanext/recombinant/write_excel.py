@@ -273,6 +273,11 @@ def excel_template(dataset_type: str,
             book, geno, org, edit_using__id,
             edit_rows, resource_name)
     for rnum, chromo in enumerate(geno['resources'], 1):
+        if chromo['revision_table']:
+            # needs empty value for zip enumeration below
+            choice_ranges.append(None)
+            choice_fields.append(None)
+            continue
         if (
           edit_using__id and edit_rows and
           resource_name and chromo['resource_name'] != resource_name
