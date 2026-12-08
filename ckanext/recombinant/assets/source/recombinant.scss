@@ -206,6 +206,34 @@ body{
   }
 }
 
+#recombinant-revisions-viewer-select{
+  form{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    select{
+      max-height: 25px;
+      padding: 0;
+      line-height: 1;
+    }
+  }
+}
+
+#recombinant-revisions-viewer-title{
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  margin-left: -10px;
+  margin-right: -10px;
+  > div{
+    position: relative;
+    margin: 10px;
+    width: calc(50% - 20px);
+    min-width: calc(50% - 20px);
+    max-width: calc(50% - 20px);
+  }
+}
+
 #recombinant-revisions-viewer{
   div.recombinant-diff-summary{
     span{
@@ -330,6 +358,18 @@ body{
         div.recombinant-json-value{
           background-color: rgba(5, 234, 97, 0.325);
         }
+      }
+      ins{
+        background: #d4edda;
+        color: #155724;
+        text-decoration: none;
+        border-radius: 2px;
+      }
+      del{
+        background: #f8d7da;
+        color: #721c24;
+        text-decoration: line-through;
+        border-radius: 2px;
       }
     }
   }

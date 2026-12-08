@@ -1,4 +1,4 @@
-this.ckan.module('datastore-diffs', function($){
+this.ckan.module('recombinant-revisions-diffs', function($){
   return {
     /* options object can be extended using data-module-* attributes */
     options : {
@@ -49,7 +49,23 @@ function load_revisions_table(CKAN_MODULE, HAS_TRANSLATIONS){
     },
   };
 
-  const changes = microdiff(left, right);
+  const excludedFields = [
+    '_id',
+    '_full_text',
+    'original_open_canada_id',
+    'original_record_created',
+    'original_record_modified',
+    'original_user_modified',
+    'revision_number',
+  ];
+
+  function filterFields(_obj){
+    return Object.fromEntries(
+      Object.entries(_obj).filter(function([key]){ return ! excludedFields.includes(key); })
+    );
+  }
+
+  const changes = microdiff(filterFields(left), filterFields(right));
   const changeCounts = changes.reduce(function(_counts, _change){
     _counts[_change.type]++;
     return _counts;
@@ -71,6 +87,23 @@ function load_revisions_table(CKAN_MODULE, HAS_TRANSLATIONS){
       return JSON.stringify(_val, null, 2);
     }
     return String(_val);
+  }
+
+  function renderTextDiff(_old, _new){
+    const changes = Diff.diffWords(String(_old ?? ''), String(_new ?? ''));
+    const leftValDOM = $('<div>', {class: 'recombinant-json-value'});
+    const rightValDOM = $('<div>', {class: 'recombinant-json-value'});
+    changes.forEach(function(_part){
+      if( _part.added ){
+        rightValDOM.append($('<ins>').text(_part.value));
+      }else if( _part.removed ){
+        leftValDOM.append($('<del>').text(_part.value));
+      }else{
+        leftValDOM.append(document.createTextNode(_part.value));
+        rightValDOM.append(document.createTextNode(_part.value));
+      }
+    });
+    return {leftValDOM, rightValDOM};
   }
 
   function renderObject(_obj, _compare, _path){
@@ -101,7 +134,6 @@ function load_revisions_table(CKAN_MODULE, HAS_TRANSLATIONS){
       if( changeType === 'CHANGE' ){
         leftDOM.addClass('changed');
         rightDOM.addClass('changed');
-        // TODO: highlight exact changes... w/ data attribute???
       }else if( changeType === 'REMOVE' ){
         leftDOM.addClass('removed');
       }else if( changeType === 'CREATE' ){
@@ -113,6 +145,12 @@ function load_revisions_table(CKAN_MODULE, HAS_TRANSLATIONS){
       rightDOM.append($('<div>', {class: 'recombinant-json-key'}).text(_label))
               .append($('<div>', {class: 'recombinant-json-value'}).text(renderValue(rightVal, hasRight)));
 
+      if( changeType === 'CHANGE' ){
+        const textDiff = renderTextDiff(leftVal, rightVal);
+        leftDOM.find('.recombinant-json-value').replaceWith(textDiff.leftValDOM);
+        rightDOM.find('.recombinant-json-value').replaceWith(textDiff.rightValDOM);
+      }
+
       row.append(leftDOM, rightDOM);
       container.append(row);
     });
@@ -121,15 +159,13 @@ function load_revisions_table(CKAN_MODULE, HAS_TRANSLATIONS){
 
   const viewer = $('#recombinant-revisions-viewer');
   if( typeof viewer != 'undefined' && viewer.length > 0 ){
-    const summary = $('<div>', {
-      class: 'recombinant-diff-summary'
-    });
+    const summary = $('<div>', {class: 'recombinant-diff-summary'});
     summary.append(
       $('<span>', {class: 'recombinant-diff-create'}).text(tableLanguage.microdiff.CREATE + tableLanguage.microdiff.SEP + ' ' + changeCounts.CREATE),
       $('<span>', {class: 'recombinant-diff-change'}).text(tableLanguage.microdiff.CHANGE + tableLanguage.microdiff.SEP + ' ' + changeCounts.CHANGE),
       $('<span>', {class: 'recombinant-diff-remove'}).text(tableLanguage.microdiff.REMOVE + tableLanguage.microdiff.SEP + ' ' + changeCounts.REMOVE)
     );
     const comparison = renderObject(left, right);
-    $(viewer).empty().append(summary).append(comparison);
+    $(viewer).empty().append(summary, comparison);
   }
 }

@@ -1,9 +1,17 @@
 from six import string_types
 from uuid import UUID, uuid5
-from ckan.plugins.toolkit import _, chained_action, h, side_effect_free
+from ckan.plugins.toolkit import (
+    _,
+    chained_action,
+    h,
+    side_effect_free,
+    config,
+    get_action
+)
+from dictdiffer import diff
 
-from typing import Dict, Any, List, Tuple, Union
-from ckan.types import Context, DataDict, Action, ChainedAction
+from typing import Dict, Any, List, Tuple, Union, Optional
+from ckan.types import Context, DataDict, Action, ChainedAction, ActionResult
 from ckanext.recombinant.types import (
     RecombinantGenoDict,
     RecombinantChromoDict,
@@ -12,12 +20,15 @@ from ckanext.recombinant.types import (
 )
 
 from sqlalchemy import and_, text as sa_text
+# type_ignore_reason: incomplete typing
+from sqlalchemy.exc import NoResultFound, MultipleResultsFound  # type: ignore
 
 from ckanapi import LocalCKAN, NotFound, ValidationError, NotAuthorized
 from ckan.logic import get_or_bust
 from ckan.model.resource import Resource
 from ckan.model.package import Package
 from ckan.model.group import Group
+from ckan.model import Session
 from ckan.common import asbool
 
 from ckanext.datastore.backend import DatastoreBackend
@@ -665,6 +676,26 @@ def recombinant_datastore_info(up_func: Action,
     return info
 
 
+def _org_id_from_res_id(resource_id: Optional[str] = None) -> Optional[str]:
+    """
+    Get a Resource's Organization name/abbreviation from the database.
+    """
+    if not resource_id:
+        return
+    try:
+        return Session.query(Group.id).join(
+            Package,
+            Group.id == Package.owner_org).join(
+                Resource,
+                Resource.package_id == Package.id).filter(
+                and_(
+                    Resource.id == resource_id,
+                    Resource.state == "active",
+                    Package.state == "active")).one()[0]
+    except (NoResultFound, MultipleResultsFound):
+        return
+
+
 @chained_action
 def recombinant_datastore_upsert(up_func: Action,
                                  context: Context,
@@ -672,6 +703,11 @@ def recombinant_datastore_upsert(up_func: Action,
     """
     Wraps datastore_upsert action to split Validation Errors with format_trigger_error.
     """
+    resid = data_dict.get('resource_id', data_dict.get('id'))
+    if resid and resid.endswith('__revisions'):
+        orgid = _org_id_from_res_id(resid)
+        if orgid and not h.check_access('organization_update', {'id': orgid}):
+            raise NotAuthorized(_('Cannot modify revisions'))
     try:
         return up_func(context, data_dict)
     except ValidationError as e:
@@ -769,3 +805,118 @@ def recombinant_package_show(up_func: Action,
     if not resource or not resource.package_id:
         raise NotFound
     return up_func(context, dict(data_dict, id=resource.package_id))
+
+
+@side_effect_free
+def recombinant_record_history(context: Context,
+                               data_dict: DataDict) -> ActionResult:
+    """
+    Show the full, extensive history of record changes via the
+    special __revisions table for a Recombinant resource.
+
+    Requires the resource_id and the _id of the record.
+    """
+    _id_label = config['ckanext.recombinant._id.label']
+    record_id = data_dict.get(_id_label, data_dict.get('_id'))
+    res_id = data_dict.get('resource_id', data_dict.get('id'))
+    if not res_id:
+        raise ValidationError(_('resource_id or id parameter required'))
+    if not record_id:
+        raise ValidationError(_('%s or _id parameter required') % _id_label)
+
+    filters = {'_id': record_id}
+    rev_filters = {f'original_{_id_label}': record_id}
+    result = get_action('datastore_search')(context, {
+        'resource_id': res_id,
+        'filters': filters,
+        'limit': 1,
+    })
+
+    record = {}
+    if len(result['records']) > 0:
+        record = result['records'][0]
+        record.pop('_id', None)
+        record['deleted'] = False
+    else:
+        # deleted records can still have revision history
+        for f in result['fields']:
+            if f['id'] == '_id':
+                continue
+            record[f['id']] = None
+        record['deleted'] = True
+    record['revision_number'] = 'current'
+    record['original_record_created'] = record.get('record_created')
+    record['original_record_modified'] = record.get('record_modified')
+    record['original_user_modified'] = record.get('user_modified')
+
+    revisions = []
+    limit = 500
+    offset = 0
+    try:
+        while True:
+            result = get_action('datastore_search')(context, {
+                'resource_id': f'{res_id}__revisions',
+                'filters': rev_filters,
+                'limit': limit,
+                'offset': offset,
+                'sort': 'revision_number asc',
+                'fields': list(record.keys())
+            })
+            records = result['records']
+            revisions.extend(records)
+            if len(records) < limit:
+                break
+            offset += limit
+    except (ValidationError, NotFound):
+        raise NotFound(_('Revisions table not found for "%s"') % res_id)
+
+
+    excluded_fields = {
+        '_id',
+        f'original_{_id_label}',
+        'revision_number',
+    }
+    key_mapping = {
+        f'original_{_id_label}': _id_label,
+        'original_record_created': 'record_created',
+        'original_record_modified': 'record_modified',
+        'original_user_modified': 'user_modified',
+    }
+
+    def record_snapshot(record: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            key_mapping.get(key, key): value
+            for key, value in record.items()
+            if key not in excluded_fields
+        }
+
+    snapshots = []
+    if not record['deleted']:
+        snapshots = revisions + [record]
+    else:
+        dupe_rev = dict(revisions[-1])
+        dupe_rev['deleted'] = False
+        snapshots = revisions[:-1] + [dupe_rev] + [revisions[-1]]
+    snapshots = [
+        {
+            'revision_number': s['revision_number'],
+            'modified': s.get('original_record_modified'),
+            'record': record_snapshot(s),
+        }
+        for s in snapshots
+    ]
+    history = []
+    for i, snapshot in enumerate(snapshots):
+        changes = []
+        if i > 0:
+            previous = snapshots[i - 1]['record']
+            current = snapshot['record']
+            changes = list(diff(previous, current))
+        history.append({
+            'revision_number': snapshot['revision_number'],
+            'modified': snapshot['modified'],
+            'record': snapshot['record'],
+            'changes': changes,
+        })
+
+    return history

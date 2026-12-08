@@ -1590,6 +1590,9 @@ def create_record(resource_name: str, owner_org: str) -> Union[str, Response]:
     if not g.user:
         return h.redirect_to('user.login')
 
+    if resource_name.endswith('__revisions'):
+        return abort(404, _('Cannot create revisions'))
+
     lc = LocalCKAN(username=g.user)
     try:
         view_context = _get_recombinant_view_context_vars(
@@ -1701,6 +1704,12 @@ def update_record(resource_name: str, owner_org: str, _id: str) -> Union[str, Re
     if not view_context.chromo.get('edit_form'):
         return abort(404, _('Edit Record form not supported for type %s') %
                      view_context.geno['dataset_type'])
+
+    if (
+      resource_name.endswith('__revisions') and not
+      h.check_access('organization_update', {'id': view_context.organization['id']})
+    ):
+        return abort(404, _('Cannot edit revisions'))
 
     if (
       not h.check_access('datastore_upsert',
@@ -2475,7 +2484,7 @@ def record_revisions(resource_name: str,
     NOTE: always review by record _id
     """
     if not g.user:
-            return h.redirect_to('user.login')
+        return h.redirect_to('user.login')
 
     lc = LocalCKAN(username=g.user, context={'ignore_auth': True})
     try:
@@ -2511,19 +2520,18 @@ def record_revisions(resource_name: str,
         'organization': view_context.organization,
     }
 
+    _id_label = config['ckanext.recombinant._id.label']
     _id_val = _url_part_unescape(_id)
     filters = {'_id': _id_val}
-    rev_filters = {'original_open_canada_id': _id_val}
+    rev_filters = {f'original_{_id_label}': _id_val}
     record = None
     revisions = None
 
     try:
         result = lc.action.datastore_search(
             resource_id=view_context.resource['id'], filters=filters, limit=1)
-        if len(result['records']) == 0:
-            return abort(404, _('Record %s not found for Organization %s') %
-                         (_id_val))
-        record = result['records'][0]
+        if len(result['records']) > 0:
+            record = result['records'][0]
     except NotAuthorized:
         return abort(403, _('Unauthorized to read resource %s') %
                      view_context.resource['id'])
@@ -2537,6 +2545,16 @@ def record_revisions(resource_name: str,
         return abort(404, _('Revisions table not found for "%s"') %
                      view_context.resource['id'])
 
+    if record is None:
+        # deleted records can still have revision history
+        record = revisions[0]
+        record['_id'] = record[f'original_{_id_label}']
+        record['record_created'] = record.get('original_record_created')
+        record['record_modified'] = record.get('original_record_modified')
+        record['user_modified'] = record.get('original_user_modified')
+        dupe_rev = dict(record)
+        dupe_rev['deleted'] = False
+        revisions = [dupe_rev] + revisions[1:]
     return render('recombinant/record_revisions.html',
                     extra_vars=dict(template_vars,
                                     _id=_id,

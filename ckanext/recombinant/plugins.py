@@ -141,6 +141,7 @@ class RecombinantPlugin(p.SingletonPlugin, DefaultDatasetForm, DefaultTranslatio
             'datastore_search': logic.recombinant_datastore_search,
             'resource_show': logic.recombinant_resource_show,
             'package_show': logic.recombinant_package_show,
+            'recombinant_record_history': logic.recombinant_record_history,
         }
 
     # IAuthFunctions
