@@ -11,7 +11,7 @@ from ckan.plugins.toolkit import (
 from dictdiffer import diff
 
 from typing import Dict, Any, List, Tuple, Union, Optional
-from ckan.types import Context, DataDict, Action, ChainedAction, ActionResult
+from ckan.types import Context, DataDict, Action, ChainedAction
 from ckanext.recombinant.types import (
     RecombinantGenoDict,
     RecombinantChromoDict,
@@ -464,8 +464,8 @@ def _update_triggers(lc: LocalCKAN, chromo: RecombinantChromoDict,
         'BEFORE DELETE': [],
     }
 
-    definitions['sequence_name'] = 'NULL'
-    definitions['sequence_modulo_offset'] = 'NULL'
+    definitions['sequence_name'] = None
+    definitions['sequence_modulo_offset'] = None
     if chromo.get('use_sequence') and geno.get('datastore_create_sequences'):
         definitions['sequence_name'] = chromo['use_sequence']
         definitions['sequence_modulo_offset'] = geno[
@@ -519,9 +519,9 @@ def _update_triggers(lc: LocalCKAN, chromo: RecombinantChromoDict,
 
 
 def _pg_value(value: Any) -> str:
+    if value is None:
+        return 'NULL'
     if isinstance(value, string_types):
-        if value == 'NULL':
-            return value
         return literal_string(str(value))
     if isinstance(value, int):
         return str(value)
@@ -809,7 +809,7 @@ def recombinant_package_show(up_func: Action,
 
 @side_effect_free
 def recombinant_record_history(context: Context,
-                               data_dict: DataDict) -> ActionResult:
+                               data_dict: DataDict) -> List[Dict[str, Any]]:
     """
     Show the full, extensive history of record changes via the
     special __revisions table for a Recombinant resource.
@@ -869,7 +869,6 @@ def recombinant_record_history(context: Context,
             offset += limit
     except (ValidationError, NotFound):
         raise NotFound(_('Revisions table not found for "%s"') % res_id)
-
 
     excluded_fields = {
         '_id',

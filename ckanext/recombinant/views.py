@@ -2556,8 +2556,8 @@ def record_revisions(resource_name: str,
         dupe_rev['deleted'] = False
         revisions = [dupe_rev] + revisions[1:]
     return render('recombinant/record_revisions.html',
-                    extra_vars=dict(template_vars,
-                                    _id=_id,
-                                    _id_field=_get_id_field_dict(),
-                                    record=record,
-                                    revisions=revisions))
+                  extra_vars=dict(template_vars,
+                                  _id=_id,
+                                  _id_field=_get_id_field_dict(),
+                                  record=record,
+                                  revisions=revisions))
