@@ -445,15 +445,15 @@ def _update_datastore(lc: LocalCKAN,
             delete_triggers=[{'function': str(f)} for f
                              in trigger_names['BEFORE DELETE']],
             force=True)
-        if chromo.get('custom_indices'):
-            custom_indices = chromo['custom_indices'].format(
+        if chromo.get('custom_psql'):
+            custom_psql = chromo['custom_psql'].format(
                 index_name=resource_id.replace('-', '_'),
                 table_name=identifier(resource_id))
             # type_ignore_reason: incomplete typing
             backend: DatastorePostgresqlBackend = DatastoreBackend.\
                 get_active_backend()  # type: ignore
             with backend._get_write_engine().begin() as connection:
-                connection.execute(sa_text(custom_indices))
+                connection.execute(sa_text(custom_psql))
 
 
 def _update_triggers(lc: LocalCKAN, chromo: RecombinantChromoDict,
