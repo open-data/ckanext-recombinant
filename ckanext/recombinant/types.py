@@ -112,7 +112,7 @@ class RecombinantChromoDict(TypedDict, total=False):
     fields: Required[List[RecombinantFieldDict]]
     datastore_primary_key: Required[List[str]]
     datastore_indexes: Required[Union[str, List[str]]]
-    custom_indices: str
+    custom_psql: str
     use_sequence: str
     org_specific_fields: List[str]
     datastore_constraint_error_templates: Dict[str, str]
