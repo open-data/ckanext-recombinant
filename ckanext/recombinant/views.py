@@ -79,11 +79,6 @@ from ckanext.datastore.backend.postgres import (
 
 from ckanapi import NotFound, LocalCKAN
 
-# TODO: DEPRECATED: REMOVE AFTER FULL PD DATATABLES QA
-import datetime
-from pytz import timezone, utc
-this_tz = timezone('America/Montreal')
-
 
 KEY_ERROR_MATCH = re.compile('"([^"]*)"')
 
@@ -593,11 +588,11 @@ def delete_selected_records(resource_name: str,
                 found = result['records'] if result else None
                 if not found:
                     h.flash_error(_('No matching records found "%s"') %
-                                  '", "'.join(pk_string))
+                                  pk_string)
                     has_errors = True
                 if found and len(found) > 1:
                     h.flash_error(_('Multiple matching records found for "%s"') %
-                                  '", "'.join(pk_string))
+                                  pk_string)
                     has_errors = True
                 if found and pk_string not in pks_to_delete:
                     pks_to_delete.append(pk_string)
@@ -784,7 +779,7 @@ def template(dataset_type: str, lang: str, owner_org: str) -> Union[Response, st
 
     if request.method == 'GET':
         try:
-            book = excel_template(dataset_type, org)
+            book, _cfields = excel_template(dataset_type, org)
         except RecombinantException as e:
             return abort(400, _('Unable to download template.\n%s') % e)
 
@@ -824,13 +819,13 @@ def template(dataset_type: str, lang: str, owner_org: str) -> Union[Response, st
             record_data += result['records']
 
         try:
-            book = excel_template(
+            book, cfields = excel_template(
                 dataset_type, org, edit_using__id, len(record_data), resource_name)
         except RecombinantException as e:
             return abort(400, _('Unable to download template.\n%s') % e)
 
         try:
-            append_data(book, record_data, chromo, edit_using__id)
+            append_data(book, record_data, chromo, edit_using__id, cfields)
         except RecombinantFieldError as e:
             h.flash_error(render('recombinant/snippets/outdated_error.html',
                                  extra_vars={'key_errors': str(e).replace("'", ''),
@@ -1317,8 +1312,6 @@ def preview_table(resource_name: str,
     dt_fields = []
     dt_edit_keys = []
     dt_fkids = {}
-    # TODO: DEPRECATED: REMOVE AFTER FULL RECOMBINANT DATATABLES QA
-    dt_template = 'recombinant_datatable_depr.html'
     for f in pk_field_dicts:
         pk_labels.append(h.recombinant_language_text(f['label']))
     if view_context.chromo.get('display_card') and view_context.resource:
@@ -1411,17 +1404,6 @@ def preview_table(resource_name: str,
                         dt_fkids[resource_names[fk['child_table']]] = dict(
                             (fk['parent_columns'][fk_ci], fk_cc)
                             for fk_ci, fk_cc in enumerate(fk['child_columns']))
-        # TODO: DEPRECATED: REMOVE AFTER FULL RECOMBINANT DATATABLES QA
-        try:
-            user_dict = get_action('user_show')({'ignore_auth': True}, {'id': g.user})
-        except (NotFound, RuntimeError):
-            user_dict = {}
-        enable_new_template = config['ckanext.recombinant.enable_datatable_enhanced']
-        if not enable_new_template:
-            enable_new_template = user_dict.get('opt_in_features__pd_datatables',
-                                                enable_new_template)
-        dt_template = 'recombinant_datatable.html' if enable_new_template \
-            else 'recombinant_datatable_depr.html'
 
     return render('recombinant/resource_edit.html',
                   extra_vars=dict(template_vars,
@@ -1443,7 +1425,6 @@ def preview_table(resource_name: str,
                                       'foreign_keys': dt_fkids,
                                       'edit_keys': dt_edit_keys,
                                       'ds_fields': dt_fields,
-                                      'dt_snippet':  dt_template,
                                       '_id_field': _get_id_field_dict(),
                                   }))
 
@@ -1609,6 +1590,9 @@ def create_record(resource_name: str, owner_org: str) -> Union[str, Response]:
     if not g.user:
         return h.redirect_to('user.login')
 
+    if resource_name.endswith('__revisions'):
+        return abort(404, _('Cannot create revisions'))
+
     lc = LocalCKAN(username=g.user)
     try:
         view_context = _get_recombinant_view_context_vars(
@@ -1720,6 +1704,12 @@ def update_record(resource_name: str, owner_org: str, _id: str) -> Union[str, Re
     if not view_context.chromo.get('edit_form'):
         return abort(404, _('Edit Record form not supported for type %s') %
                      view_context.geno['dataset_type'])
+
+    if (
+      resource_name.endswith('__revisions') and not
+      h.check_access('organization_update', {'id': view_context.organization['id']})
+    ):
+        return abort(404, _('Cannot edit revisions'))
 
     if (
       not h.check_access('datastore_upsert',
@@ -2483,185 +2473,91 @@ def datatable(resource_name: str, resource_id: str) -> Union[str, Response]:
     })
 
 
-# TODO: DEPRECATED: REMOVE AFTER FULL PD DATATABLES QA
-@recombinant.route('/datatable_depr/<resource_name>/<resource_id>',
-                   methods=['POST'])
-@csrf.exempt
-def datatable_depr(resource_name: str, resource_id: str) -> Union[str, Response]:
-    params = parse_params(request.form)
-    # type_ignore_reason: datatable param draw is int
-    draw = int(params['draw'])  # type: ignore
-    search_text = str(params['search[value]'])
-    dt_query = str(params['dt_query'])
-    if dt_query and not search_text:
-        search_text = dt_query
-    # type_ignore_reason: datatable param start is int
-    offset = int(params['start'])  # type: ignore
-    # type_ignore_reason: datatable param length is int
-    limit = int(params['length'])  # type: ignore
+@recombinant.route('/recombinant/<resource_name>/<owner_org>/<_id>/revisions',
+                   methods=['GET'])
+def record_revisions(resource_name: str,
+                     owner_org: str,
+                     _id: str) -> Union[str, Response]:
+    """
+    View a record's revisions.
 
-    chromo = get_chromo(resource_name)
-    lc = LocalCKAN(username=g.user)
+    NOTE: always review by record _id
+    """
+    if not g.user:
+        return h.redirect_to('user.login')
+
+    lc = LocalCKAN(username=g.user, context={'ignore_auth': True})
     try:
-        unfiltered_response = lc.action.datastore_search(
-            resource_id=resource_id,
-            limit=1,
-        )
+        view_context = _get_recombinant_view_context_vars(
+            lc, resource_name, owner_org)
+    except RecombinantViewNotFound as e:
+        return abort(404, str(e))
+
+    if view_context.organization['name'] != owner_org:
+        return h.redirect_to('recombinant.record_revisions',
+                             resource_name=resource_name,
+                             owner_org=view_context.organization['name'],
+                             _id=_id)
+
+    if (
+        not h.check_access('datastore_search',
+                           {'resource_id': view_context.resource['id']})
+    ):
+        return abort(403, _('Not authorized to view resource.'))
+
+    if not view_context.chromo.get('revisions_pointer'):
+        return abort(404, _('%s records do not support Revisions.') %
+                     _(view_context.chromo['title']))
+
+    template_vars = {
+        'rcomb': view_context.rcomb,
+        'geno': view_context.geno,
+        'chromo': view_context.chromo,
+        'pk_fields': view_context.pk_fields,
+        'choice_fields': view_context.choice_fields,
+        'dataset': view_context.dataset,
+        'resource': view_context.resource,
+        'organization': view_context.organization,
+    }
+
+    _id_label = config['ckanext.recombinant._id.label']
+    _id_val = _url_part_unescape(_id)
+    filters = {'_id': _id_val}
+    rev_filters = {f'original_{_id_label}': _id_val}
+    record = None
+    revisions = None
+
+    try:
+        result = lc.action.datastore_search(
+            resource_id=view_context.resource['id'], filters=filters, limit=1)
+        if len(result['records']) > 0:
+            record = result['records'][0]
     except NotAuthorized:
-        # datatables js can't handle any sort of error response
-        # return no records instead
-        return json.dumps({
-            'draw': draw,
-            'iTotalRecords': -1,  # with a hint that something is wrong
-            'iTotalDisplayRecords': -1,
-            'aaData': [],
-        })
+        return abort(403, _('Unauthorized to read resource %s') %
+                     view_context.resource['id'])
 
-    can_edit = h.check_access('resource_update', {'id': resource_id})
-    cols = []
-    fids = []
-    if chromo.get('edit_using__id'):
-        cols.append('_id')
-        fids.append('_id')
-    for f in chromo['fields']:
-        if f.get('published_resource_computed_field', False):
-            continue
-        cols.append(f['datastore_id'])
-        fids.append(f['datastore_id'])
-    # Select | (Edit) | ...
-    prefix_cols = 2 if chromo.get('edit_form', False) and can_edit else 1
+    try:
+        result = lc.action.datastore_search(
+            resource_id=f"{view_context.resource['id']}__revisions",
+            filters=rev_filters, limit=50, sort='revision_number desc')
+        revisions = result['records']
+    except (ValidationError, NotFound):
+        return abort(404, _('Revisions table not found for "%s"') %
+                     view_context.resource['id'])
 
-    sort_list = []
-    i = 0
-    while True:
-        if 'order[%d][column]' % i not in params:
-            break
-        # type_ignore_reason: datatable param 'order[%d][column] is int
-        sort_by_num = int(params['order[%d][column]' % i])  # type: ignore
-        sort_order = (
-            'desc' if params['order[%d][dir]' % i] == 'desc'
-            else 'asc')
-        sort_list.append(
-            cols[sort_by_num - prefix_cols] + ' ' + sort_order + ' nulls last')
-        i += 1
-
-    response = lc.action.datastore_search(
-        q=search_text,
-        resource_id=resource_id,
-        offset=offset,
-        limit=limit,
-        sort=', '.join(sort_list),
-    )
-
-    aadata = [
-        ['<input type="checkbox">'] +
-        [datatablify(row.get(colname, ''), colname, chromo) for colname in cols]
-        for row in response['records']]
-
-    if chromo.get('edit_form', False) and can_edit:
-        res = lc.action.resource_show(id=resource_id)
-        pkg = lc.action.package_show(id=res['package_id'])
-        pkids = [fids.index(k) for k in aslist(chromo['datastore_primary_key'])]
-        for row in aadata:
-            row.insert(1, (
-                    '<a href="{0}" aria-label="' + _("Edit") + '">'
-                    '<i class="fa fa-lg fa-edit" aria-hidden="true"></i></a>').format(
-                    h.url_for(
-                        'recombinant.update_record',
-                        owner_org=pkg['organization']['name'],
-                        resource_name=resource_name,
-                        pk=_url_part_escape(row[1]) if
-                        chromo.get('edit_using__id') else
-                        ','.join(_url_part_escape(row[i+1]) for i in pkids)
-                    )
-                )
-            )
-
-    return json.dumps({
-        'draw': draw,
-        'iTotalRecords': unfiltered_response.get('total', 0),
-        'iTotalDisplayRecords': response.get('total', 0),
-        'aaData': aadata,
-    })
-
-
-# TODO: DEPRECATED: REMOVE AFTER FULL PD DATATABLES QA
-def _url_part_escape(orig: str) -> str:
-    """
-    simple encoding for url-parts where all non-alphanumerics are
-    wrapped in e.g. _xxyyzz_ blocks w/hex UTF-8 xx, yy, zz values
-
-    used for safely including arbitrary unicode as part of a url path
-    all returned characters will be in [a-zA-Z0-9_-]
-    """
-    return '_'.join(
-        codecs.encode(s.encode('utf-8'), 'hex').decode('ascii') if i % 2 else s
-        for i, s in enumerate(
-            re.split(r'([^-a-zA-Z0-9]+)', orig)
-        )
-    )
-
-
-# TODO: DEPRECATED: REMOVE AFTER FULL PD DATATABLES QA
-def datatablify(v: Any, colname: str, chromo: RecombinantChromoDict) -> str:
-    '''
-    format value from datastore v for display in a datatable preview
-    '''
-    chromo_field = None
-    for f in chromo['fields']:
-        if f['datastore_id'] == colname:
-            chromo_field = f
-            break
-    if v is None:
-        return ''
-    if v is True:
-        return 'TRUE'
-    if v is False:
-        return 'FALSE'
-    if isinstance(v, list):
-        return ', '.join(str(e) for e in v)
-    if colname in ('record_created', 'record_modified') and v:
-        return _date_str_to_datetime(v).replace(tzinfo=utc).astimezone(
-            this_tz).strftime('%Y-%m-%d %H:%M:%S %Z')
-    if chromo_field and chromo_field.get('datastore_type') == 'money':
-        if isinstance(v, str) and '$' in v:
-            return v
-        return '${:,.2f}'.format(v)
-    return str(v)
-
-
-# TODO: DEPRECATED: REMOVE AFTER FULL PD DATATABLES QA
-# copied from ckan 2.6 branch
-# https://github.com/open-data/ckan
-# /blob/ee0a94c97f8988e78c9b1f92f92adb5c26884841/ckan/lib/helpers.py#L1245
-def _date_str_to_datetime(date_str: str) -> 'datetime.datetime':
-    '''
-    Convert ISO-like formatted datestring to datetime object.
-
-    This function converts ISO format date- and datetime-strings into
-    datetime objects.  Times may be specified down to the microsecond.  UTC
-    offset or timezone information may **not** be included in the string.
-    Note - Although originally documented as parsing ISO date(-times), this
-           function doesn't fully adhere to the format.  This function will
-           throw a ValueError if the string contains UTC offset information.
-           So in that sense, it is less liberal than ISO format.  On the
-           other hand, it is more liberal of the accepted delimiters between
-           the values in the string.  Also, it allows microsecond precision,
-           despite that not being part of the ISO format.
-    '''
-
-    time_tuple = re.split(r'[^\d]+', date_str, maxsplit=5)
-
-    # Extract seconds and microseconds
-    if len(time_tuple) >= 6:
-        m = re.match(r'(?P<seconds>\d{2})(\.(?P<microseconds>\d+))?$',
-                     time_tuple[5])
-        if not m:
-            raise ValueError('Unable to parse %s as seconds.microseconds' %
-                             time_tuple[5])
-        seconds = int(m.groupdict()['seconds'])
-        microseconds = int((str(m.groupdict(0).get('microseconds')) + '00000')[0:6])
-        time_tuple = time_tuple[:5] + [seconds, microseconds]
-
-    # type_ignore_reason: typchecker can't guess number of arguments
-    return datetime.datetime(*map(int, time_tuple))  # type: ignore
+    if record is None:
+        # deleted records can still have revision history
+        record = revisions[0]
+        record['_id'] = record[f'original_{_id_label}']
+        record['record_created'] = record.get('original_record_created')
+        record['record_modified'] = record.get('original_record_modified')
+        record['user_modified'] = record.get('original_user_modified')
+        dupe_rev = dict(record)
+        dupe_rev['deleted'] = False
+        revisions = [dupe_rev] + revisions[1:]
+    return render('recombinant/record_revisions.html',
+                  extra_vars=dict(template_vars,
+                                  _id=_id,
+                                  _id_field=_get_id_field_dict(),
+                                  record=record,
+                                  revisions=revisions))

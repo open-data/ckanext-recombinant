@@ -4,7 +4,7 @@ import mock
 from io import BytesIO
 from ckanapi import LocalCKAN
 
-from ckan.tests.factories import Organization, Sysadmin
+from ckan.tests.factories import Sysadmin
 from ckanext.recombinant.tests import RecombinantTestBase
 
 from ckan import model
@@ -17,6 +17,13 @@ from ckanext.recombinant.write_excel import (
 )
 from ckanext.recombinant.views import _process_upload_file
 
+try:
+    from ckanext.canada.tests.factories import CanadaOrganization
+    ORG_CLASS = CanadaOrganization
+except ImportError:
+    from ckan.tests.factories import Organization
+    ORG_CLASS = Organization
+
 
 @pytest.mark.usefixtures('with_request_context')
 class TestRecombinantExcel(RecombinantTestBase):
@@ -28,7 +35,7 @@ class TestRecombinantExcel(RecombinantTestBase):
         super(TestRecombinantExcel, self).setup_method(method)
 
         self.sysadmin = Sysadmin()
-        self.org = Organization()
+        self.org = ORG_CLASS()
         self.lc = LocalCKAN()
 
     def test_excel_template(self, app):

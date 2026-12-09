@@ -141,6 +141,7 @@ class RecombinantPlugin(p.SingletonPlugin, DefaultDatasetForm, DefaultTranslatio
             'datastore_search': logic.recombinant_datastore_search,
             'resource_show': logic.recombinant_resource_show,
             'package_show': logic.recombinant_package_show,
+            'recombinant_record_history': logic.recombinant_record_history,
         }
 
     # IAuthFunctions
@@ -219,36 +220,29 @@ def _load_table_definitions(urls: List[str]) -> Tuple[
                  url))
         genos[t['dataset_type']] = t
         dataset_definitions[t['dataset_type']] = url
-        if 'datastore_create_sequence' in t:
-            if t['datastore_create_sequence'] in sequence_name_definitions:
-                raise RecombinantException(
-                    'Recombinant datastore_create_sequence "%s" is already '
-                    'defined in %s. Cannot be redefined in %s.' %
-                    (t['datastore_create_sequence'],
-                        dataset_definitions[
-                            sequence_name_definitions[
-                                t['datastore_create_sequence']]],
-                        url))
-            sequence_name_definitions[
-                t['datastore_create_sequence']] = t['dataset_type']
-        if 'sequence_modulo_offset' in t:
-            if t['sequence_modulo_offset'] in sequence_modulo_offset_definitions:
-                raise RecombinantException(
-                    'Recombinant sequence_modulo_offset "%s" is already '
-                    'defined in %s. Cannot be redefined in %s.' %
-                    (t['sequence_modulo_offset'],
-                     dataset_definitions[
-                         sequence_modulo_offset_definitions[
-                             t['sequence_modulo_offset']]],
-                     url))
-            sequence_modulo_offset_definitions[
-                t['sequence_modulo_offset']] = t['dataset_type']
-        elif 'datastore_create_sequence' in t:
-            log.warning(
-                'Recombinant dataset_type "%s" has defined datastore_create_sequence '
-                '"%s", but has not defined a sequence_modulo_offset. It is '
-                'recommended to define a unqiue sequence_modulo_offset.' %
-                (t['dataset_type'], t['datastore_create_sequence']))
+
+        if 'datastore_create_sequences' in t:
+            for seqname, seqoffset in t['datastore_create_sequences'].items():
+                if seqname in sequence_name_definitions:
+                    raise RecombinantException(
+                        'Recombinant "datastore_create_sequences.%s" is already '
+                        'defined in %s. Cannot be redefined in %s.' %
+                        (seqname,
+                         dataset_definitions[sequence_name_definitions[seqname]],
+                         url))
+                sequence_name_definitions[seqname] = t['dataset_type']
+                if seqoffset in sequence_modulo_offset_definitions:
+                    raise RecombinantException(
+                        'Recombinant sequence_modulo_offset "%s" is already '
+                        'defined in %s ("datastore_create_sequences.%s:%s"). '
+                        'Cannot be redefined in %s.' %
+                        (seqoffset,
+                         dataset_definitions[sequence_name_definitions[
+                            sequence_modulo_offset_definitions[seqoffset]]],
+                         sequence_modulo_offset_definitions[seqoffset],
+                         seqoffset,
+                         url))
+                sequence_modulo_offset_definitions[seqoffset] = seqname
 
         for chromo in t['resources']:
             if chromo['resource_name'] in resource_definitions:
@@ -272,8 +266,6 @@ def _load_table_definitions(urls: List[str]) -> Tuple[
             chromo['dataset_type'] = t['dataset_type']
             if 'target_dataset' in t:
                 chromo['target_dataset'] = t['target_dataset']
-            if 'datastore_create_sequence' in t:
-                chromo['sequence_name'] = t['datastore_create_sequence']
             if 'sequence_modulo_offset' in t:
                 chromo['sequence_modulo_offset'] = t['sequence_modulo_offset']
             if is_url:
@@ -282,10 +274,20 @@ def _load_table_definitions(urls: List[str]) -> Tuple[
                 chromo['_path'] = os.path.split(p)[0]
             if isinstance(chromo['datastore_primary_key'], str):
                 chromo['datastore_primary_key'] = [chromo['datastore_primary_key']]
+            chromo['revision_table'] = chromo.get('revision_table', False)
+            if chromo['revision_table']:
+                tbl = chromo['resource_name'].replace('__revisions', '')
+                if tbl not in chromos:
+                    raise RecombinantException(
+                        'Revision resource tbale "%s" is trying to reference a '
+                        'non-existant resource "%s"' %
+                        (chromo['resource_name'], tbl))
+                chromos[tbl]['revisions_pointer'] = chromo['resource_name']
             chromo['excel_template'] = chromo.get('excel_template', True)
             chromo['create_form'] = chromo.get('create_form', False)
             chromo['edit_form'] = chromo.get('edit_form', False)
             chromo['edit_using__id'] = chromo.get('edit_using__id', False)
+            chromo['excel_vertical'] = chromo.get('excel_vertical', False)
             chromo['stately_records'] = False
             for f in chromo['fields']:
                 if f['datastore_id'] != 'record_state':
@@ -303,6 +305,7 @@ def _load_table_definitions(urls: List[str]) -> Tuple[
             if 'published_resource_id' in chromo:
                 published_resource_definitions[chromo['published_resource_id']] = {
                     'url': url, 'resource_name': chromo['resource_name']}
+            # TODO: also check the delete_triggers
             if 'triggers' in chromo:
                 for trigger in chromo['triggers']:
                     if isinstance(trigger, dict):

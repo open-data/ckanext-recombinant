@@ -32,6 +32,8 @@ this.ckan.module('pd-datatables', function($){
       is_editable: false,
       show_preview_button: false,
       record_preview_uri: null,
+      is_revisable: false,
+      record_revisions_uri: null,
     },
     initialize: function (){
       const module = this;
@@ -84,6 +86,8 @@ function load_pd_datatable(CKAN_MODULE, HAS_TRANSLATIONS){
   const isEditable = CKAN_MODULE.options.is_editable;
   const showPreviewButton = CKAN_MODULE.options.show_preview_button;
   const recordPreviewURI = CKAN_MODULE.options.record_preview_uri;
+  const isRevisable = CKAN_MODULE.options.is_revisable;
+  const recordRevisionsURI = CKAN_MODULE.options.record_revisions_uri;
   const tableStyles = CKAN_MODULE.options.table_styles;
   const colOffset = editUsingID ? 2 : 3;  // expand col + select col (possibly + _id col)
   const _idColIndex = 2;
@@ -110,6 +114,7 @@ function load_pd_datatable(CKAN_MODULE, HAS_TRANSLATIONS){
   const fullTableLabel = _('Full Table');
   const compactTableLabel = _('Compact Table');
   const previewRecordButtonLabel = _('Preview Record');
+  const recordRevisionsButtonLabel = _('Revisions');
   const editSingleButtonLabel = _('Edit Online');
   const addInTableButtonLabel = _('Add new record in Table');
   const editInTableButtonLabel = _('Edit<span class="pd-datatables-btn-count"></span> in Table');
@@ -840,12 +845,17 @@ function load_pd_datatable(CKAN_MODULE, HAS_TRANSLATIONS){
     let selectCount = table.rows({ selected: true })[0].length;
     let singleSelectButtons = $('#dtprv_wrapper').find('.pd-datatable-btn-single');
     let recordPreviewButtons = $('#dtprv_wrapper').find('.pd-datatable-btn-preview');
+    let recordRevisionsButtons = $('#dtprv_wrapper').find('.pd-datatable-btn-revisions');
     if( selectCount > 1 ){
       $(singleSelectButtons).each(function(_index, _button){
         $(_button).addClass('disabled');
         $(_button).attr('disabled', 'disabled');
       });
       $(recordPreviewButtons).each(function(_index, _button){
+        $(_button).addClass('disabled');
+        $(_button).attr('disabled', 'disabled');
+      });
+      $(recordRevisionsButtons).each(function(_index, _button){
         $(_button).addClass('disabled');
         $(_button).attr('disabled', 'disabled');
       });
@@ -1469,6 +1479,32 @@ function load_pd_datatable(CKAN_MODULE, HAS_TRANSLATIONS){
             }
             let encodedIdString = encodeURIComponent(id);
             window.location = recordPreviewURI + encodedIdString;
+          });
+        }
+      });
+    }
+
+    if( isRevisable ){
+      availableButtons.push({
+        extend: "selected",
+        name: "recordRevisionsButton",
+        text: '<i aria-hidden="true" class="fas fa-history"></i>&nbsp;' + recordRevisionsButtonLabel,
+        className: 'pd-datatable-btn pd-datatable-btn-revisions btn-secondary',
+        enabled: false,
+        action: function(e, dt, node, config){
+          // NOTE: always revise by _id
+          let rows = dt.rows({ selected: true });
+          if( rows[0].length > 1 ){
+            return;
+          }
+          rows.eq(0).each(function(index){
+            let row = dt.row(index).node();
+            let id = $(row).attr('data-id');
+            if( typeof id == 'undefined' || id.length == 0 ){
+              return;
+            }
+            let encodedIdString = encodeURIComponent(id);
+            window.location = recordRevisionsURI.replace('REPLACE', encodedIdString);
           });
         }
       });
