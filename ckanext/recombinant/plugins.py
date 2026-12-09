@@ -290,6 +290,11 @@ def _load_table_definitions(urls: List[str]) -> Tuple[
             chromo['excel_vertical'] = chromo.get('excel_vertical', False)
             chromo['stately_records'] = False
             for f in chromo['fields']:
+                if 'datastore_type' not in f:
+                    f['datastore_type'] = 'text'
+                    log.warning('Field %s does not have a defined datastore_type. '
+                                'We will use "text" by default, but you should '
+                                'really go define one!' % f['datastore_id'])
                 if f['datastore_id'] != 'record_state':
                     continue
                 if (
