@@ -1378,13 +1378,15 @@ def preview_table(resource_name: str,
         dt_edit_keys = dt_pkids
         if view_context.chromo['edit_using__id']:
             dt_edit_keys = [0]
+        ds_info = {}
         try:
             ds_info = get_action('datastore_info')(
                 cast(Context, {'ignore_auth': True}),
                 {'id': view_context.resource['id']})
         except (NotFound):
-            return abort(404, _('Resource not found'))
-        if 'foreignkeys' in ds_info['meta']:
+            # datastore table may be missing from import or from errors
+            pass
+        if 'meta' in ds_info and 'foreignkeys' in ds_info['meta']:
             resource_names = dict((r['id'], r['name'])
                                   for r in view_context.rcomb['resources'])
             for fk in ds_info['meta']['foreignkeys']:
