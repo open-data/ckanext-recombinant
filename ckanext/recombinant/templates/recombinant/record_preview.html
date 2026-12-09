@@ -27,12 +27,15 @@ record          - The DataStore record dict
     resource_name=resource_name %}</li>
   <li>{% link_for organization_display_name(organization, 60), named_route='recombinant.preview_table',
     resource_name=resource_name, owner_org=organization.name %}</li>
-  <li class="active"><a href="javascript:void(0);" title="{{ pk }}">{{ pk }}</a></li>
+  <li class="active"><a href="javascript:void(0);" title="{{ _id }}">{{ _id }}</a></li>
 {% endblock %}
 
-{% block subtitle %}{{ _(chromo['title']) }} - {{ organization_display_name(organization) }} - {{ pk }}{% endblock %}
+{% block subtitle %}{{ _(chromo['title']) }} - {{ organization_display_name(organization) }} - {{ _id }}{% endblock %}
 
 {% block content_action %}
+  {%- if chromo.get('revisions_pointer') -%}
+    <a href="{{ h.url_for('recombinant.record_revisions', resource_name=chromo.resource_name, owner_org=organization.name, _id=record['_id'], came_from='preview_record') }}" class="btn btn-default"><i class="fa fa-history" aria-hidden="true"></i>&nbsp;{{ _('Revisions') }}</a>
+  {%- endif -%}
   <a href="{{ h.url_for('recombinant.update_record', resource_name=chromo.resource_name, owner_org=organization.name, _id=record['_id'], came_from='preview_record') }}" class="btn btn-default"><i class="fa fa-pencil" aria-hidden="true"></i>&nbsp;{{ _('Edit') }}</a>
   <a href="{{ h.url_for('recombinant.delete_single_record', resource_name=chromo.resource_name, owner_org=organization.name, _id=record['_id'], came_from='preview_record') }}" class="btn btn-danger"><i class="fa fa-trash" aria-hidden="true"></i>&nbsp;{{ _('Delete') }}</a>
 {% endblock %}

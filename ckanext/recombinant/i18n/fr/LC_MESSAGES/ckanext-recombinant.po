@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ckanext-recombinant 2.0.0.dev0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-27 15:27+0000\n"
+"POT-Creation-Date: 2026-12-09 15:15+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
@@ -38,26 +38,65 @@ msgstr ""
 "Impossible de supprimer l’entrepôt de données pour le type : %s. Utilisez"
 " plutôt datastore_records_delete."
 
-#: ckanext/recombinant/logic.py:51
+#: ckanext/recombinant/logic.py:70
 #, python-format
 msgid "dataset type %s already exists for this organization"
 msgstr "Le jeu de données de type %s existe déjà pour cette organisation."
 
-#: ckanext/recombinant/logic.py:213 ckanext/recombinant/logic.py:216
-#: ckanext/recombinant/views.py:137 ckanext/recombinant/views.py:921
-#: ckanext/recombinant/views.py:1214
+#: ckanext/recombinant/logic.py:83
+#, python-format
+msgid "Could not find the resource by the name of %s to revise."
+msgstr "Impossible de trouver la ressource nommée %s à réviser."
+
+#: ckanext/recombinant/logic.py:97
+msgid ""
+"Resource already exists for {rname}. Please contact <a "
+"href='mailto:{support}'>{support}</a> for assistance."
+msgstr ""
+"Une ressource existe déjà pour {rname}. Veuillez contacter <a "
+"href=\"mailto:{support}\">{support}</a> pour obtenir de l'aide."
+
+#: ckanext/recombinant/logic.py:105
+msgid ""
+"Dataset already exists for {dtype}. Please contact <a "
+"href='mailto:{support}'>{support}</a> for assistance."
+msgstr ""
+"Un jeu de données existe déjà pour {dtype}. Veuillez contacter <a "
+"href=\"mailto:{support}\">{support}</a> pour obtenir de l'aide."
+
+#: ckanext/recombinant/logic.py:268 ckanext/recombinant/logic.py:271
+#: ckanext/recombinant/views.py:132 ckanext/recombinant/views.py:916
+#: ckanext/recombinant/views.py:1211
 msgid "Organization not found"
 msgstr "Organisation non trouvée"
 
-#: ckanext/recombinant/logic.py:222
+#: ckanext/recombinant/logic.py:277
 msgid "Recombinant dataset type not found"
 msgstr "Type de jeux de données recombinant non trouvé"
 
-#: ckanext/recombinant/logic.py:251
+#: ckanext/recombinant/logic.py:306
 msgid "Multiple datasets exist for type {0} org {1}"
 msgstr "Plusieurs jeux de données existent pour le type {0} org {1}."
 
-#: ckanext/recombinant/read_excel.py:47 ckanext/recombinant/views.py:2056
+#: ckanext/recombinant/logic.py:710
+msgid "Cannot modify revisions"
+msgstr "Modification des révisions interdite."
+
+#: ckanext/recombinant/logic.py:823
+msgid "resource_id or id parameter required"
+msgstr "Le paramètre resource_id ou id est requis"
+
+#: ckanext/recombinant/logic.py:825
+#, python-format
+msgid "%s or _id parameter required"
+msgstr "Le paramètre %s ou _id est requis"
+
+#: ckanext/recombinant/logic.py:871 ckanext/recombinant/views.py:2545
+#, python-format
+msgid "Revisions table not found for \"%s\""
+msgstr "Table des révisions introuvable pour « %s »"
+
+#: ckanext/recombinant/read_excel.py:54 ckanext/recombinant/views.py:2050
 msgid ""
 "Invalid file for this data type. Sheet must be labeled \"{0}\", but you "
 "supplied a sheet labeled \"{1}\""
@@ -65,108 +104,119 @@ msgstr ""
 "Fichier non valide pour ce type de données. La feuille doit être "
 "étiquetée \"{0}\", mais vous avez fourni une feuille étiquetée \"{1}\\"
 
+#: ckanext/recombinant/read_excel.py:104 ckanext/recombinant/views.py:2086
+msgid ""
+"This template is out of date. Please try copying your data into the "
+"latest version of the template and uploading again. If this problem "
+"continues, send your Excel file to {support} so we may investigate."
+msgstr ""
+"Ce modèle est obsolète. Veuillez essayer de copier vos données dans la "
+"dernière version du modèle et de le téléverser à nouveau. Si ce problème "
+"persiste, envoyez votre fichier Excel à {support} afin que nous puissions"
+" trouver le problème."
+
 #: ckanext/recombinant/validators.py:20
 msgid "Cannot assign foreign keys to a non-recombinant resource."
 msgstr ""
 "Impossible d'attribuer des clés étrangères à une ressource non "
 "recombinante."
 
-#: ckanext/recombinant/views.py:113 ckanext/recombinant/views.py:149
-#: ckanext/recombinant/views.py:1203 ckanext/recombinant/views.py:1207
+#: ckanext/recombinant/views.py:108 ckanext/recombinant/views.py:144
+#: ckanext/recombinant/views.py:1200 ckanext/recombinant/views.py:1204
 #, python-format
 msgid "Recombinant type %s not found"
 msgstr "Type Recombinant %s introuvable"
 
-#: ckanext/recombinant/views.py:120 ckanext/recombinant/views.py:128
-#: ckanext/recombinant/views.py:143 ckanext/recombinant/views.py:799
-#: ckanext/recombinant/views.py:1391
+#: ckanext/recombinant/views.py:115 ckanext/recombinant/views.py:123
+#: ckanext/recombinant/views.py:138 ckanext/recombinant/views.py:794
+#: ckanext/recombinant/views.py:1386
 msgid "Resource not found"
 msgstr "Ressource non trouvée"
 
-#: ckanext/recombinant/views.py:214 ckanext/recombinant/views.py:782
+#: ckanext/recombinant/views.py:209 ckanext/recombinant/views.py:777
 #, python-format
 msgid "Excel Templating is not supported for %s"
 msgstr "La création de modèles Excel n’est pas prise en charge pour %s"
 
-#: ckanext/recombinant/views.py:219 ckanext/recombinant/views.py:288
-#: ckanext/recombinant/views.py:673 ckanext/recombinant/views.py:1959
+#: ckanext/recombinant/views.py:214 ckanext/recombinant/views.py:283
+#: ckanext/recombinant/views.py:668 ckanext/recombinant/views.py:1953
 msgid "Form not submitted, please try again."
 msgstr "Le formulaire n'a pas été soumis, veuillez réessayer."
 
-#: ckanext/recombinant/views.py:233
+#: ckanext/recombinant/views.py:228
 msgid "No errors found."
 msgstr "Aucune erreur trouvée."
 
-#: ckanext/recombinant/views.py:235
+#: ckanext/recombinant/views.py:230
 msgid "Your file was successfully uploaded into the central system."
 msgstr "Votre fichier a été téléchargé avec succès dans le système central."
 
-#: ckanext/recombinant/views.py:282 ckanext/recombinant/views.py:433
-#: ckanext/recombinant/views.py:548 ckanext/recombinant/views.py:1976
-#: ckanext/recombinant/views.py:2064
+#: ckanext/recombinant/views.py:277 ckanext/recombinant/views.py:428
+#: ckanext/recombinant/views.py:543 ckanext/recombinant/views.py:1970
+#: ckanext/recombinant/views.py:2058
 msgid "User {0} not authorized to update resource {1}"
 msgstr "L'utilisateur {0} n'est pas autorisé à mettre à jour la ressource {1}"
 
-#: ckanext/recombinant/views.py:346
+#: ckanext/recombinant/views.py:341
 msgid "Wrong number of fields, expected {num}"
 msgstr "Nombre de champs erroné, prévu {num}"
 
-#: ckanext/recombinant/views.py:358
+#: ckanext/recombinant/views.py:353
 msgid "Invalid fields"
 msgstr "Champs non valides"
 
-#: ckanext/recombinant/views.py:361 ckanext/recombinant/views.py:467
-#: ckanext/recombinant/views.py:595
+#: ckanext/recombinant/views.py:356 ckanext/recombinant/views.py:462
+#: ckanext/recombinant/views.py:590
 #, python-format
 msgid "No matching records found \"%s\""
 msgstr "Aucun document correspondant n’a été trouvé \"%s\""
 
-#: ckanext/recombinant/views.py:364
+#: ckanext/recombinant/views.py:359
 msgid "Multiple matching records found"
 msgstr "Plusieurs documents correspondants trouvés"
 
-#: ckanext/recombinant/views.py:404 ckanext/recombinant/views.py:641
+#: ckanext/recombinant/views.py:399 ckanext/recombinant/views.py:636
 msgid "{num} deleted."
 msgstr "{num} supprimé"
 
-#: ckanext/recombinant/views.py:471 ckanext/recombinant/views.py:599
+#: ckanext/recombinant/views.py:466 ckanext/recombinant/views.py:594
 #, python-format
 msgid "Multiple matching records found for \"%s\""
 msgstr "Plusieurs enregistrements correspondants ont été trouvés pour \"%s\""
 
-#: ckanext/recombinant/views.py:496 ckanext/recombinant/views.py:591
-#: ckanext/recombinant/views.py:630 ckanext/recombinant/views.py:766
-#: ckanext/recombinant/views.py:777 ckanext/recombinant/views.py:1749
-#: ckanext/recombinant/views.py:1920
+#: ckanext/recombinant/views.py:491 ckanext/recombinant/views.py:586
+#: ckanext/recombinant/views.py:625 ckanext/recombinant/views.py:761
+#: ckanext/recombinant/views.py:772 ckanext/recombinant/views.py:1743
+#: ckanext/recombinant/views.py:1914
 msgid "Not found"
 msgstr "Non trouvé"
 
-#: ckanext/recombinant/views.py:513
+#: ckanext/recombinant/views.py:508
 msgid "Deleted record {key}."
 msgstr "Enregistrement {key} supprimé."
 
-#: ckanext/recombinant/views.py:685
+#: ckanext/recombinant/views.py:680
 #, python-format
 msgid "Cannot delete dataset because \"%s\" contains records."
 msgstr ""
 "Impossible de supprimer le jeu de données, car « %s » contient des "
 "enregistrements."
 
-#: ckanext/recombinant/views.py:707
+#: ckanext/recombinant/views.py:702
 #, python-format
 msgid "Deleted table for \"%s\""
 msgstr "Table de base de données supprimée pour « %s »"
 
-#: ckanext/recombinant/views.py:712
+#: ckanext/recombinant/views.py:707
 #, python-format
 msgid "Deleted resource for \"%s\""
 msgstr "Ressource supprimée pour « %s »"
 
-#: ckanext/recombinant/views.py:717
+#: ckanext/recombinant/views.py:712
 msgid "Deleted dataset"
 msgstr "Jeu de données supprimé"
 
-#: ckanext/recombinant/views.py:789 ckanext/recombinant/views.py:830
+#: ckanext/recombinant/views.py:784 ckanext/recombinant/views.py:825
 #, python-format
 msgid ""
 "Unable to download template.\n"
@@ -175,163 +225,172 @@ msgstr ""
 "Impossible de télécharger le modèle.\n"
 "%s"
 
-#: ckanext/recombinant/views.py:822 ckanext/recombinant/views.py:1352
-#: ckanext/recombinant/views.py:1504
+#: ckanext/recombinant/views.py:817 ckanext/recombinant/views.py:1347
+#: ckanext/recombinant/views.py:1487 ckanext/recombinant/views.py:2536
 #, python-format
 msgid "Unauthorized to read resource %s"
 msgstr "Vous n'êtes pas autorisé à lire la ressource %s"
 
-#: ckanext/recombinant/views.py:919 ckanext/recombinant/views.py:979
+#: ckanext/recombinant/views.py:914 ckanext/recombinant/views.py:975
 msgid "Recombinant dataset_type not found"
 msgstr "Type de jeux de données recombinant_non trouvé"
 
-#: ckanext/recombinant/views.py:992 ckanext/recombinant/views.py:1015
+#: ckanext/recombinant/views.py:988 ckanext/recombinant/views.py:1011
+#: ckanext/recombinant/views.py:2510
 msgid "title"
 msgstr "titre"
 
-#: ckanext/recombinant/views.py:993
+#: ckanext/recombinant/views.py:989
 msgid "notes"
 msgstr "notes"
 
-#: ckanext/recombinant/views.py:1036 ckanext/recombinant/views.py:1038
+#: ckanext/recombinant/views.py:1032 ckanext/recombinant/views.py:1034
 msgid "Mandatory"
 msgstr "Obligatoire"
 
-#: ckanext/recombinant/views.py:1040
+#: ckanext/recombinant/views.py:1036
 msgid "Conditional"
 msgstr "Conditionnel"
 
-#: ckanext/recombinant/views.py:1042
+#: ckanext/recombinant/views.py:1038
 msgid "Optional"
 msgstr "Facultatif"
 
-#: ckanext/recombinant/views.py:1127
+#: ckanext/recombinant/views.py:1124
 msgid "No organizations found"
 msgstr "Aucune organisation trouvée"
 
-#: ckanext/recombinant/views.py:1131
+#: ckanext/recombinant/views.py:1128
 #, python-format
 msgid "Recombinant resource %s not found"
 msgstr "Nom de la ressource Recombinant %s non trouvé"
 
-#: ckanext/recombinant/views.py:1234
+#: ckanext/recombinant/views.py:1231
 msgid "Not authorized to manage Recombinant resource."
 msgstr "Non autorisé à gérer la ressource Recombinant."
 
-#: ckanext/recombinant/views.py:1267
+#: ckanext/recombinant/views.py:1264
 #, python-format
 msgid "User %s not authorized to create packages"
 msgstr "L'utilisateur %s n'est pas autorisé à enregistrer des jeux de données"
 
-#: ckanext/recombinant/views.py:1276
+#: ckanext/recombinant/views.py:1273
 msgid "Resources successfully created."
 msgstr "Ressources créées avec succès."
 
-#: ckanext/recombinant/views.py:1282
+#: ckanext/recombinant/views.py:1279
 msgid "Resource successfully created."
 msgstr "Ressource créée avec succès."
 
-#: ckanext/recombinant/views.py:1296 ckanext/recombinant/views.py:1983
+#: ckanext/recombinant/views.py:1293 ckanext/recombinant/views.py:1977
 msgid "Resources successfully refreshed."
 msgstr "Les ressources ont été actualisées avec succès."
 
-#: ckanext/recombinant/views.py:1335 ckanext/recombinant/views.py:1347
+#: ckanext/recombinant/views.py:1330 ckanext/recombinant/views.py:1342
 #, python-format
 msgid "Invalid search parameter \"%s\". Expected: %s"
 msgstr "Paramètre de recherche « %s » invalide. Valeur attendue : %s."
 
-#: ckanext/recombinant/views.py:1479
+#: ckanext/recombinant/views.py:1462 ckanext/recombinant/views.py:2506
 msgid "Not authorized to view resource."
 msgstr "Non autorisé à consulter la ressource."
 
-#: ckanext/recombinant/views.py:1500
+#: ckanext/recombinant/views.py:1483
 #, python-format
 msgid "Record %s not found for Organization %s"
 msgstr "L’enregistrement %s est introuvable pour l’organisation %s"
 
-#: ckanext/recombinant/views.py:1529
+#: ckanext/recombinant/views.py:1512
 msgid "updated"
 msgstr "mis à jour"
 
-#: ckanext/recombinant/views.py:1532
+#: ckanext/recombinant/views.py:1515
 msgid "created"
 msgstr "créé"
 
-#: ckanext/recombinant/views.py:1534
+#: ckanext/recombinant/views.py:1517
 msgid "deleted"
 msgstr "supprimé"
 
-#: ckanext/recombinant/views.py:1550 ckanext/recombinant/views.py:1582
+#: ckanext/recombinant/views.py:1534 ckanext/recombinant/views.py:1567
 msgid "This record already exists"
 msgstr "Cet enregistrement existe déjà."
 
-#: ckanext/recombinant/views.py:1564 ckanext/recombinant/views.py:2172
+#: ckanext/recombinant/views.py:1549 ckanext/recombinant/views.py:2166
 msgid "Invalid input syntax for type integer: {}"
 msgstr "Syntaxe d'entrée invalide pour le type entier : {}"
 
-#: ckanext/recombinant/views.py:1571 ckanext/recombinant/views.py:2175
+#: ckanext/recombinant/views.py:1556 ckanext/recombinant/views.py:2169
 msgid "Invalid input syntax for type integer"
 msgstr "Syntaxe d'entrée invalide pour le type entier"
 
-#: ckanext/recombinant/views.py:1576 ckanext/recombinant/views.py:1592
+#: ckanext/recombinant/views.py:1561 ckanext/recombinant/views.py:1577
 #, python-format
 msgid "Something went wrong, your record was not %s. Please contact support."
 msgstr ""
 "Une erreur s’est produite. Votre enregistrement n’a pas été %s. Veuillez "
 "communiquer avec le soutien technique."
 
-#: ckanext/recombinant/views.py:1616
+#: ckanext/recombinant/views.py:1594
+msgid "Cannot create revisions"
+msgstr "Impossible de créer des révisions"
+
+#: ckanext/recombinant/views.py:1604
 #, python-format
 msgid "Create Record form not supported for type %s"
 msgstr ""
 "Le formulaire de création d’enregistrement n’est pas pris en charge pour "
 "le type %s."
 
-#: ckanext/recombinant/views.py:1623
+#: ckanext/recombinant/views.py:1611
 msgid "Unauthorized to create a record for this resource"
 msgstr "Non autorisé à créer un enregistrement pour cette ressource"
 
-#: ckanext/recombinant/views.py:1679
+#: ckanext/recombinant/views.py:1667
 msgid "Draft record created"
 msgstr "Enregistrement provisoire créé"
 
-#: ckanext/recombinant/views.py:1681
+#: ckanext/recombinant/views.py:1669
 msgid "Record created"
 msgstr "Enregistrement créé"
 
-#: ckanext/recombinant/views.py:1717
+#: ckanext/recombinant/views.py:1705
 #, python-format
 msgid "Edit Record form not supported for type %s"
 msgstr ""
 "Le formulaire de modification d’enregistrement n’est pas pris en charge "
 "pour le type %s"
 
-#: ckanext/recombinant/views.py:1724
+#: ckanext/recombinant/views.py:1712
+msgid "Cannot edit revisions"
+msgstr ""
+
+#: ckanext/recombinant/views.py:1718
 msgid "Unauthorized to update a record for this resource"
 msgstr "Non autorisé à mettre à jour un enregistrement pour cette ressource"
 
-#: ckanext/recombinant/views.py:1751
+#: ckanext/recombinant/views.py:1745
 msgid "Multiple records found"
 msgstr "Plusieurs enregistrements ont été trouvés"
 
-#: ckanext/recombinant/views.py:1827
+#: ckanext/recombinant/views.py:1821
 #, python-format
 msgid "Record %s updated"
 msgstr "Dossier %s mis à jour"
 
-#: ckanext/recombinant/views.py:1915
+#: ckanext/recombinant/views.py:1909
 msgid "Access denied"
 msgstr "Accès refusé"
 
-#: ckanext/recombinant/views.py:1936
+#: ckanext/recombinant/views.py:1930
 msgid "Internal Server Error"
 msgstr "Erreur interne du serveur"
 
-#: ckanext/recombinant/views.py:1966
+#: ckanext/recombinant/views.py:1960
 msgid "Could not determine dataset to update."
 msgstr "Impossible de déterminer l'ensemble de données devant être mis à jour."
 
-#: ckanext/recombinant/views.py:1985
+#: ckanext/recombinant/views.py:1979
 msgid ""
 "Unable to regenerate the resources. Please contact <a "
 "href=\"mailto:{support}\">{support}</a> for assistance."
@@ -339,7 +398,7 @@ msgstr ""
 "Impossible de régénérer les ressources. Veuillez contacter <a "
 "href=\"mailto:{support}\">{support}</a> pour obtenir de l'aide."
 
-#: ckanext/recombinant/views.py:2048
+#: ckanext/recombinant/views.py:2042
 msgid ""
 "The server encountered a problem processing the file uploaded. Please try"
 " copying your data into the latest version of the template and uploading "
@@ -352,7 +411,7 @@ msgstr ""
 "persiste, envoyez votre fichier Excel à {support} afin que nous puissions"
 " faire enquête."
 
-#: ckanext/recombinant/views.py:2069
+#: ckanext/recombinant/views.py:2063
 msgid ""
 "Invalid sheet for this organization. Sheet must be labeled for {0}, but "
 "you supplied a sheet for {1}"
@@ -360,259 +419,310 @@ msgstr ""
 "La feuille n'est pas valide pour cette organisation. La feuille doit être"
 " étiquetée pour {0}, mais vous avez fourni une feuille pour {1}"
 
-#: ckanext/recombinant/views.py:2092
-msgid ""
-"This template is out of date. Please try copying your data into the "
-"latest version of the template and uploading again. If this problem "
-"continues, send your Excel file to {support} so we may investigate."
-msgstr ""
-"Ce modèle est obsolète. Veuillez essayer de copier vos données dans la "
-"dernière version du modèle et de le téléverser à nouveau. Si ce problème "
-"persiste, envoyez votre fichier Excel à {support} afin que nous puissions"
-" trouver le problème."
-
 #: ckanext/recombinant/templates/snippets/stream.html:8
 #: ckanext/recombinant/templates/snippets/stream.html:12
-#: ckanext/recombinant/views.py:2143
+#: ckanext/recombinant/views.py:2137
 msgid "unknown"
 msgstr "inconnu"
 
+#: ckanext/recombinant/assets/source/recombinant_revisions.js:39
 #: ckanext/recombinant/templates/recombinant/create_record.html:54
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:48
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:50
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:49
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:51
 #: ckanext/recombinant/templates/recombinant/snippets/display_card.html:40
 #: ckanext/recombinant/templates/recombinant/snippets/xls_base.html:28
 #: ckanext/recombinant/templates/recombinant/update_record.html:57
-#: ckanext/recombinant/views.py:2158 ckanext/recombinant/views.py:2246
+#: ckanext/recombinant/views.py:2152 ckanext/recombinant/views.py:2240
 msgid ":"
 msgstr " :"
 
-#: ckanext/recombinant/views.py:2177
+#: ckanext/recombinant/views.py:2171
 msgid "Sheet {0} Row {1}:"
 msgstr "Feuille {0} Rangée {1} :"
 
-#: ckanext/recombinant/views.py:2184
+#: ckanext/recombinant/views.py:2178
 msgid "Error while importing data: {0}"
 msgstr "Erreur lors de l’importation des données: {0}"
 
-#: ckanext/recombinant/views.py:2187
+#: ckanext/recombinant/views.py:2181
 msgid "The template uploaded is empty"
 msgstr "Le modèle que vous avez soumis est vide"
 
-#: ckanext/recombinant/views.py:2353
+#: ckanext/recombinant/views.py:2347
 msgid "Number required"
 msgstr "Nombre requis"
 
-#: ckanext/recombinant/views.py:2358
+#: ckanext/recombinant/views.py:2352
 msgid "Integer required"
 msgstr "Entier requis"
 
-#: ckanext/recombinant/templates/recombinant/record_preview.html:36
-#: ckanext/recombinant/templates/recombinant/snippets/display_card.html:32
-#: ckanext/recombinant/templates/snippets/recombinant_datatable_depr.html:31
-#: ckanext/recombinant/views.py:2563
-msgid "Edit"
-msgstr "Modifier"
+#: ckanext/recombinant/views.py:2509
+#, python-format
+msgid "%s records do not support Revisions."
+msgstr "Les enregistrements de type %s ne prennent pas en charge les révisions."
 
-#: ckanext/recombinant/write_excel.py:151
+#: ckanext/recombinant/write_excel.py:259
 #, python-format
 msgid "Unsupported template version: %s"
 msgstr "Version du modèle non prise en charge: %s"
 
-#: ckanext/recombinant/write_excel.py:470
+#: ckanext/recombinant/write_excel.py:635
 msgid "e.g."
 msgstr "ex."
 
-#: ckanext/recombinant/write_excel.py:487
+#: ckanext/recombinant/write_excel.py:659
 msgid "Edit existing records"
 msgstr "Modifier les enregistrements existants"
 
-#: ckanext/recombinant/write_excel.py:488
+#: ckanext/recombinant/write_excel.py:660
 msgid "Create new records"
 msgstr "Créer de nouveaux enregistrements"
 
 #: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:59
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:193
-#: ckanext/recombinant/write_excel.py:736
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:194
+#: ckanext/recombinant/write_excel.py:1018
 msgid "ID"
 msgstr "Identifiant"
 
 #: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:60
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:79
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:111
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:124
-#: ckanext/recombinant/write_excel.py:740
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:80
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:112
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:125
+#: ckanext/recombinant/write_excel.py:1022
 msgid "Description"
 msgstr "Description"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:82
-#: ckanext/recombinant/write_excel.py:745
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:83
+#: ckanext/recombinant/write_excel.py:1027
 msgid "Obligation"
 msgstr "Obligation"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:87
-#: ckanext/recombinant/write_excel.py:749
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:88
+#: ckanext/recombinant/write_excel.py:1031
 msgid "Occurrence"
 msgstr "Occurrence"
 
-#: ckanext/recombinant/write_excel.py:753
+#: ckanext/recombinant/write_excel.py:1035
 msgid "Validation"
 msgstr "Validation"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:194
-#: ckanext/recombinant/write_excel.py:757
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:195
+#: ckanext/recombinant/write_excel.py:1039
 msgid "Format"
 msgstr "Format"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:90
-#: ckanext/recombinant/write_excel.py:761
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:91
+#: ckanext/recombinant/write_excel.py:1043
 msgid "Character Limit"
 msgstr "Limite de caractères"
 
-#: ckanext/recombinant/write_excel.py:773
+#: ckanext/recombinant/write_excel.py:1056
 msgid "Value suffixes"
 msgstr "Suffixes de valeur"
 
-#: ckanext/recombinant/write_excel.py:778
-#: ckanext/recombinant/write_excel.py:785
+#: ckanext/recombinant/write_excel.py:1061
+#: ckanext/recombinant/write_excel.py:1068
 msgid "Values"
 msgstr "Valeurs"
 
-#: ckanext/recombinant/write_excel.py:779
-#: ckanext/recombinant/write_excel.py:781
+#: ckanext/recombinant/write_excel.py:1062
+#: ckanext/recombinant/write_excel.py:1064
 msgid "Value"
 msgstr "Valeur"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:76
-#: ckanext/recombinant/write_excel.py:779
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:77
+#: ckanext/recombinant/write_excel.py:1062
 msgid "Label"
 msgstr "Étiquette"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:126
-#: ckanext/recombinant/write_excel.py:779
-#: ckanext/recombinant/write_excel.py:781
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:127
+#: ckanext/recombinant/write_excel.py:1062
+#: ckanext/recombinant/write_excel.py:1064
 msgid "Valid Organizations"
 msgstr "Organisations valides"
 
-#: ckanext/recombinant/write_excel.py:786
+#: ckanext/recombinant/write_excel.py:1069
 msgid "Values for {}"
 msgstr "Valeurs pour {}"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:136
-#: ckanext/recombinant/write_excel.py:827
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:140
+#: ckanext/recombinant/write_excel.py:1117
 msgid "Reference"
 msgstr "Référence"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:42
+#: ckanext/recombinant/write_excel.py:1305
+msgid "Choice Helper"
+msgstr "Assistant de sélection"
+
+#: ckanext/recombinant/write_excel.py:1314
+msgid ""
+"Use the filters to find choices. Select ☑ beside each choice you want, "
+"then copy the generated code list into the corresponding field on the "
+"resource worksheet. (\"Paste Special > Unformatted Text\" or "
+"Ctrl+Shift+V)"
+msgstr ""
+"Utilisez les filtres pour trouver les choix souhaités. Cochez ☑ à côté de"
+" chaque choix, puis copiez la liste de codes générée dans le champ "
+"correspondant de la feuille de calcul de la ressource. (\"Paste Special >"
+" Unformatted Text\" ou Ctrl+Shift+V)"
+
+#: ckanext/recombinant/write_excel.py:1348
+#, python-format
+msgid " for %s"
+msgstr " pour %s"
+
+#: ckanext/recombinant/write_excel.py:1365
+msgid "Generated code values"
+msgstr "Valeurs de code générées"
+
+#: ckanext/recombinant/templates/snippets/recombinant_datatable.html:79
+#: ckanext/recombinant/templates/snippets/recombinant_datatable.html:93
+#: ckanext/recombinant/write_excel.py:1375
+msgid "Select"
+msgstr "Sélectionner"
+
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:124
+#: ckanext/recombinant/write_excel.py:1375
+msgid "Code"
+msgstr "Code"
+
+#: ckanext/recombinant/write_excel.py:1375
+msgid "Full text"
+msgstr "Texte intégral"
+
+#: ckanext/recombinant/write_excel.py:1410
+msgid "Select choice"
+msgstr "Choix de sélection"
+
+#: ckanext/recombinant/write_excel.py:1411
+msgid "Choose ☑ to include this choice."
+msgstr "Cochez ☑ pour inclure ce choix."
+
+#: ckanext/recombinant/write_excel.py:1412
+msgid "Invalid selection"
+msgstr "Sélection invalide"
+
+#: ckanext/recombinant/write_excel.py:1413
+msgid "Select either ☐ or ☑."
+msgstr "Sélectionnez ☐ ou ☑."
+
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:44
+#: ckanext/recombinant/assets/source/recombinant_revisions.js:16
 msgid "JS_I18N_LOADED"
 msgstr "JS_I18N_LOADED_FR"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:95
-#: ckanext/recombinant/templates/snippets/recombinant_datatable_depr.html:90
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:99
 msgid "Select All"
 msgstr "Sélectionner tout"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:96
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:100
 msgid "Search:"
 msgstr "Rechercher :"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:97
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:101
 msgid "Sorting by:"
 msgstr "Tri par :"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:98
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:102
 msgid "Ascending"
 msgstr "Ordre croissant"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:99
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:103
 msgid "Descending"
 msgstr "Ordre décroissant"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:100
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:104
 msgid "Any"
 msgstr "N’importe quel"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:101
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:105
 msgid "Less"
 msgstr "Moins"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:102
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:106
 msgid "Row"
 msgstr "Rangée"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:103
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:107
 msgid "New"
 msgstr "Nouveau"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:104
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:108
 msgid "Updated"
 msgstr "Mis à jour"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:105
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:109
 msgid "Jump to page"
 msgstr "Aller à la page"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:106
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:110
 msgid "Reset Table"
 msgstr "Réinitialiser le tableau"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:107
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:111
 msgid "Fullscreen"
 msgstr "Plein écran"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:108
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:112
 msgid "Exit Fullscreen"
 msgstr "Quitter le mode plein écran"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:109
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:113
 msgid "Exit Edit Mode"
 msgstr "Quitter le mode de révision"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:110
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:114
 msgid "Full Table"
 msgstr "Tableau complet"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:111
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:115
 msgid "Compact Table"
 msgstr "Tableau réduit"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:112
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:116
 msgid "Preview Record"
 msgstr "Aperçu de l’enregistrement"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:113
-msgid "Edit Online"
-msgstr "Modification  "
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:117
+#: ckanext/recombinant/templates/recombinant/record_preview.html:37
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:44
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:47
+msgid "Revisions"
+msgstr "Révisions"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:114
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:118
+msgid "Edit Online"
+msgstr "Modifier en ligne"
+
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:119
 msgid "Add new record in Table"
 msgstr "Ajouter un nouvel enregistrement dans le tableau"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:115
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:120
 msgid "Edit<span class=\"pd-datatables-btn-count\"></span> in Table"
 msgstr "Modifier <span class=\"pd-datatables-btn-count\"></span> dans le tableau"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:116
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:121
 msgid "Record is valid"
 msgstr "L’enregistrement est valide"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:117
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:122
 msgid "Some fields have validation errors"
 msgstr "Certains champs comportent des erreurs de validation"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:118
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:123
 msgid "Some fields are required"
 msgstr "Certains champs sont obligatoires"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:119
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:124
 msgid "Detailed error summary"
 msgstr "Description détaillée de l’erreur"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:120
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:125
 msgid "Field errors"
 msgstr "Erreurs de champs"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:121
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:126
 msgid ""
 "You have unsaved records in the table. Do you want to discard your "
 "changes or continue editing?"
@@ -620,33 +730,33 @@ msgstr ""
 "Vous avez des enregistrements non sauvegardés dans le tableau. Voulez-"
 "vous annuler vos modifications ou continuer ?"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:122
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:127
 msgid "Validating records"
 msgstr "Validation des enregistrements"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:123
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:128
 msgid "Saving records to the system"
 msgstr "Sauvegarde des enregistrements dans le système"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:125
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:130
 msgid "Records saved to the system."
 msgstr "Enregistrements sauvegardés dans le système."
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:126
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:131
 msgid "Would you like to add more records, or preview them in the table?"
 msgstr ""
 "Souhaitez-vous ajouter d’autres enregistrements ou les prévisualiser dans"
 " le tableau ?"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:127
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:132
 msgid "Add more records"
 msgstr "Ajouter d’autres enregistrements"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:128
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:133
 msgid "Preview records"
 msgstr "Prévisualiser les enregistrements"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:129
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:134
 msgid ""
 "Your records did not save because one or more of them have errors. Fix "
 "the errors and save again to finalize your records."
@@ -655,13 +765,13 @@ msgstr ""
 "d’entre eux comportent des erreurs. Corrigez les erreurs et sauvegardez "
 "de nouveau pour mettre la touche finale à vos enregistrements."
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:130
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:135
 msgid "Could not save the records due to the following error: "
 msgstr ""
 "Impossible de sauvegarder les enregistrements en raison de l’erreur "
 "suivante :"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:131
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:136
 msgid ""
 "Your records did not save. Try saving again. If the issue persists, "
 "please contact support with Support ID: "
@@ -670,7 +780,7 @@ msgstr ""
 "nouveau. Si le problème persiste, veuillez communiquer avec le service de"
 " soutien au moyen du numéro de soutien :"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:132
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:137
 msgid ""
 "Your records did not save. Try saving again. If the issue persists, "
 "please contact support."
@@ -679,102 +789,130 @@ msgstr ""
 "nouveau. Si le problème persiste, veuillez communiquer avec le service de"
 " soutien."
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:133
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:138
 msgid "{PRIM_IDS} already used in this Editor Table."
 msgstr "{PRIM_IDS} déjà utilisé dans ce tableau d’édition."
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:134
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:139
 msgid " record(s)"
 msgstr " enregistrement(s)"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:135
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:140
 msgid "Legend:"
 msgstr "Légende :"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:136
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:141
 msgid "Valid"
 msgstr "Valide"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:137
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:50
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:142
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:51
 #: ckanext/recombinant/templates/recombinant/snippets/panel_refresh.html:5
 msgid "Error"
 msgstr "Erreur"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:138
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:84
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:143
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:85
 msgid "Required"
 msgstr "Obligatoire"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:139
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:144
 msgid "Error: Could not query records. Please try again."
 msgstr "Erreur : Impossible d’interroger les enregistrements. Veuillez réessayer."
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:140
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:145
 msgid "Error: Could not generate Excel template. Please try again."
 msgstr "Erreur : Impossible de générer un modèle Excel. Veuillez réessayer."
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:141
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:146
 msgid "Edit<span class=\"pd-datatables-btn-count\"></span> in Excel"
 msgstr "Modifier <span class=\"pd-datatables-btn-count\"></span> dans Excel"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:142
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:147
 msgid "Exporting{COUNT} record(s) to an Excel Template"
 msgstr "Exportation de {COUNT} enregistrement(s) vers un modèle Excel"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:143
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:148
 msgid "Delete<span class=\"pd-datatables-btn-count\"></span>"
 msgstr "Supprimer <span class=\"pd-datatables-btn-count\"></span>"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:144
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:149
 msgid "Save<span class=\"pd-datatables-btn-count\"></span>"
 msgstr "Enregistrer <span class=\"pd-datatables-btn-count\"></span>"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:147
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:152
 msgid "No data available in table"
 msgstr "Aucune donnée disponible dans le tableau"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:148
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:153
 msgid "Showing _START_ to _END_ of _TOTAL_ entries"
 msgstr "Affichage de _START_ à _END_ des entrées _TOTAL_"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:149
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:154
 msgid "Showing 0 to 0 of 0 entries"
 msgstr "Affichage des entrées 0 à 0 sur 0"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:150
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:155
 msgid "(filtered from _MAX_ total entries)"
 msgstr "(filtré à partir du total des entrées _MAX_)"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:153
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:158
 msgid "_MENU_ Show number of entries"
 msgstr "_MENU_ Afficher le nombre d’entrées"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:154
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:159
 msgid "Loading..."
 msgstr "Chargement..."
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:156
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:161
 msgid "Full Text Search"
 msgstr "Recherche en texte intégral"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:157
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:162
 msgid "No matching records found"
 msgstr "Aucun enregistrement correspondant trouvé"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:165
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:170
 msgid "Order by this column"
 msgstr "Placer en ordre selon cette colonne"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:166
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:171
 msgid "Reverse order this column"
 msgstr "Inverser l’ordre de cette colonne"
 
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:582
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:640
-#: ckanext/recombinant/assets/source/recombinant_datatables.js:662
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:587
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:645
+#: ckanext/recombinant/assets/source/recombinant_datatables.js:667
 msgid ": "
 msgstr " : "
+
+#: ckanext/recombinant/assets/source/recombinant_revisions.js:40
+msgid "Added"
+msgstr "Ajouté"
+
+#: ckanext/recombinant/assets/source/recombinant_revisions.js:41
+msgid "Removed"
+msgstr "Supprimé"
+
+#: ckanext/recombinant/assets/source/recombinant_revisions.js:42
+msgid "Changed"
+msgstr "Modifié"
+
+#: ckanext/recombinant/assets/source/recombinant_revisions.js:45
+msgid "Field"
+msgstr "Champ"
+
+#: ckanext/recombinant/assets/source/recombinant_revisions.js:46
+msgid "Change Type"
+msgstr "Type de modification"
+
+#: ckanext/recombinant/assets/source/recombinant_revisions.js:47
+msgid "Original"
+msgstr "Original"
+
+#: ckanext/recombinant/assets/source/recombinant_revisions.js:48
+msgid "Modified"
+msgstr "Modifié"
 
 #: ckanext/recombinant/templates/datastore/dictionary.html:23
 msgid "Field {num}."
@@ -801,8 +939,8 @@ msgid "French Description"
 msgstr "Description en français"
 
 #: ckanext/recombinant/templates/package/activity.html:6
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:150
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:155
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:154
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:159
 msgid "Activity Stream"
 msgstr "Flux d'Activités"
 
@@ -874,113 +1012,162 @@ msgstr "Enregistrer la version provisoire pour plus tard"
 msgid "Save"
 msgstr "Enregistrer"
 
-#: ckanext/recombinant/templates/recombinant/record_preview.html:37
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:129
+#: ckanext/recombinant/templates/recombinant/record_preview.html:39
+#: ckanext/recombinant/templates/recombinant/snippets/display_card.html:32
+msgid "Edit"
+msgstr "Modifier"
+
+#: ckanext/recombinant/templates/recombinant/record_preview.html:40
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:133
 #: ckanext/recombinant/templates/recombinant/snippets/delete.html:57
 #: ckanext/recombinant/templates/recombinant/snippets/display_card.html:33
 msgid "Delete"
 msgstr "Supprimer"
 
-#: ckanext/recombinant/templates/recombinant/record_preview.html:41
+#: ckanext/recombinant/templates/recombinant/record_preview.html:44
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:53
 msgid "All Records"
 msgstr "Tous les enregistrements"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:48
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:51
+msgid "Record Preview"
+msgstr "Aperçu de l’enregistrement"
+
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:62
+msgid "Is Deleted"
+msgstr "Est supprimé"
+
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:65
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:75
+msgid "Edit Current Record"
+msgstr "Modifier l’enregistrement actuel"
+
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:83
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:145
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:151
+msgid "Current"
+msgstr "Actuel"
+
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:85
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:145
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:151
+msgid "Revision Number: "
+msgstr "Numéro de révision : "
+
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:88
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:102
+msgid "Edit Revision"
+msgstr "Modifier la révision"
+
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:122
+msgid "View changes between"
+msgstr "Afficher les différences entre"
+
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:139
+msgid "Compare"
+msgstr "Comparer"
+
+#: ckanext/recombinant/templates/recombinant/record_revisions.html:166
+#, python-format
+msgid "Record %s currently has no revision history."
+msgstr "L’enregistrement %s ne possède actuellement aucun historique de révisions."
+
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:49
 msgid "{num} row"
 msgid_plural "{num} rows"
 msgstr[0] "{num} ligne"
 msgstr[1] "{num} lignes"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:50
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:51
 #: ckanext/recombinant/templates/recombinant/snippets/panel_get_started.html:13
 #: ckanext/recombinant/templates/recombinant/snippets/panel_get_started.html:19
 msgid "Get started…"
 msgstr "Commencer…"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:73
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:77
 msgid "The Recombinant resource is out of date"
 msgstr "La ressource Recombinant est désuète"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:74
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:78
 #: ckanext/recombinant/templates/recombinant/snippets/outdated_error.html:12
 msgid "You can refresh your resource in the database to try to solve the problem."
 msgstr ""
 "Vous pouvez actualiser votre ressource dans la base de données pour "
 "tenter de résoudre le problème."
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:77
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:81
 #: ckanext/recombinant/templates/recombinant/snippets/outdated_error.html:18
 #: ckanext/recombinant/templates/recombinant/snippets/panel_refresh.html:15
 msgid "Refresh…"
 msgstr "Rafraîchir…"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:86
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:90
 #: ckanext/recombinant/templates/recombinant/snippets/panel_get_started.html:5
 msgid "Import"
 msgstr "Importer"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:86
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:174
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:90
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:178
 msgid "Records"
 msgstr "Dossiers"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:98
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:102
 msgid "DataStore Dump"
 msgstr "Export du DataStore"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:100
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:104
 msgid "List of downloadable formats"
 msgstr "Liste des formats téléchargeables"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:101
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:105
 #: ckanext/recombinant/templates/recombinant/snippets/xls_base.html:19
 msgid "Download"
 msgstr "Télécharger"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:143
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:147
 msgid "API Access"
 msgstr "Accès par API"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:188
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:192
 msgid "All"
 msgstr "Tout"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:211
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:215
 msgid "Search"
 msgstr "Rechercher"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:220
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:224
 msgid "Did not find any records with {pks} matching \"{pk_vals}\""
 msgstr ""
 "Aucun enregistrement correspondant à « {pk_vals} » n’a été trouvé pour "
 "les clés {pks}."
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:223
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:227
 msgid "Unknown"
 msgstr "Inconnu"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:229
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:233
 msgid "Did not find any \"{state}\" records"
 msgstr "Aucun enregistrement « {state} » n’a été trouvé."
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:231
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:301
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:235
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:308
 msgid "There are currently no records. Click \"Create Single Record\" to start."
 msgstr ""
 "Il n’y a actuellement aucun enregistrement. Cliquez sur « Créer un seul "
 "dossier » pour commencer."
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:244
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:248
 msgid "Found <strong>{count}</strong> record(s) matching \"{pk_vals}\""
 msgstr ""
 "<strong>%s</strong> enregistrement(s) trouvé(s) correspondant à « "
 "{pk_vals} »."
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:253
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:257
 msgid "Previous"
 msgstr "Précédent"
 
-#: ckanext/recombinant/templates/recombinant/resource_edit.html:268
+#: ckanext/recombinant/templates/recombinant/resource_edit.html:272
 msgid "Next"
 msgstr "Suivant"
 
@@ -1127,33 +1314,29 @@ msgstr "Télécharger le dictionnaire de données"
 msgid "Schema as JSON"
 msgstr "Schéma en JSON"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:83
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:84
 msgid "Primary key"
 msgstr "Clé principale"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:97
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:98
 msgid "Choices"
 msgstr "Choix"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:102
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:103
 msgid "Choices for {}"
 msgstr "Choix pour {}"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:106
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:107
 msgid "Show more"
 msgstr "Afficher plus"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:106
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:107
 msgid "Hide"
 msgstr "Cacher"
 
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:110
+#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:111
 msgid "Suffix"
 msgstr "Suffixe"
-
-#: ckanext/recombinant/templates/recombinant/snippets/data_dictionary.html:123
-msgid "Code"
-msgstr "Code"
 
 #: ckanext/recombinant/templates/recombinant/snippets/delete.html:14
 msgid "Delete existing records"
@@ -1284,24 +1467,9 @@ msgstr ""
 "la souris, en sélectionnant <kbd>Collage spécial</kbd> et ensuite, en "
 "cliquant sur <kbd>Texte Unicode</kbd>."
 
-#: ckanext/recombinant/templates/snippets/recombinant_datatable.html:48
-msgid "Interactive Table (beta version)"
-msgstr "Tableau interactif (version bêta)"
-
-#: ckanext/recombinant/templates/snippets/recombinant_datatable.html:56
-#, python-format
-msgid ""
-"The new table interface will become the default experience. Try the "
-"updated interface and share your <a href='mailto:%(email)s'>feedback</a> "
-"to help shape future improvements."
-msgstr ""
-"La nouvelle interface sera appliquée par défaut à compter. Testez-la et "
-"faites-nous part de vos <a href='mailto:%(email)s'>commentaires</a> afin "
-"de nous aider à l’améliorer."
-
 #: ckanext/recombinant/templates/snippets/recombinant_datatable.html:60
-msgid "Revert to older table interface"
-msgstr "Retourner à l’ancienne interface des tableaux"
+msgid "Interactive Table"
+msgstr "Tableau interactif"
 
 #: ckanext/recombinant/templates/snippets/recombinant_datatable.html:63
 msgid "Keyboard controls"
@@ -1338,40 +1506,6 @@ msgid "Press <pre>ESC</pre> key to exit KeyTable mode"
 msgstr ""
 "Appuyez sur la touche <pre>ESC</pre> pour quitter le mode de tableau de "
 "clés"
-
-#: ckanext/recombinant/templates/snippets/recombinant_datatable.html:79
-#: ckanext/recombinant/templates/snippets/recombinant_datatable.html:93
-#: ckanext/recombinant/templates/snippets/recombinant_datatable_depr.html:29
-msgid "Select"
-msgstr "Sélectionner"
-
-#: ckanext/recombinant/templates/snippets/recombinant_datatable_depr.html:14
-msgid "Preview"
-msgstr "Aperçu"
-
-#: ckanext/recombinant/templates/snippets/recombinant_datatable_depr.html:21
-#, python-format
-msgid ""
-"A new table experience is now available! Try the updated interface and "
-"share your <a href='mailto:%(email)s'>feedback</a> to help shape future "
-"improvements."
-msgstr ""
-"Une toute nouvelle interface est maintenant disponible pour vos tableaux!"
-" Testez-la et faites-nous part de vos <a "
-"href='mailto:%(email)s'>commentaires</a> afin de nous aider à "
-"l’améliorer."
-
-#: ckanext/recombinant/templates/snippets/recombinant_datatable_depr.html:25
-msgid "Enable new table interface"
-msgstr "Activer la nouvelle interface des tableaux"
-
-#: ckanext/recombinant/templates/snippets/recombinant_datatable_depr.html:185
-msgid "Edit in Excel"
-msgstr "Modifier dans Excel"
-
-#: ckanext/recombinant/templates/snippets/recombinant_datatable_depr.html:219
-msgid "Delete records"
-msgstr "Supprimer des dossiers"
 
 #: ckanext/recombinant/templates/snippets/sysadmin_only.html:1
 msgid "Sysadmin only"
@@ -1410,4 +1544,45 @@ msgstr "{actor} a créé le dosier {dataset}"
 
 #~ msgid "Record ID"
 #~ msgstr "Identificateur du dossier"
+
+#~ msgid ""
+#~ "The new table interface will become "
+#~ "the default experience. Try the updated"
+#~ " interface and share your <a "
+#~ "href='mailto:%(email)s'>feedback</a> to help shape"
+#~ " future improvements."
+#~ msgstr ""
+#~ "La nouvelle interface sera appliquée par"
+#~ " défaut à compter. Testez-la et "
+#~ "faites-nous part de vos <a "
+#~ "href='mailto:%(email)s'>commentaires</a> afin de "
+#~ "nous aider à l’améliorer."
+
+#~ msgid "Revert to older table interface"
+#~ msgstr "Retourner à l’ancienne interface des tableaux"
+
+#~ msgid "Preview"
+#~ msgstr "Aperçu"
+
+#~ msgid ""
+#~ "A new table experience is now "
+#~ "available! Try the updated interface and"
+#~ " share your <a "
+#~ "href='mailto:%(email)s'>feedback</a> to help shape"
+#~ " future improvements."
+#~ msgstr ""
+#~ "Une toute nouvelle interface est "
+#~ "maintenant disponible pour vos tableaux! "
+#~ "Testez-la et faites-nous part de"
+#~ " vos <a href='mailto:%(email)s'>commentaires</a> "
+#~ "afin de nous aider à l’améliorer."
+
+#~ msgid "Enable new table interface"
+#~ msgstr "Activer la nouvelle interface des tableaux"
+
+#~ msgid "Edit in Excel"
+#~ msgstr "Modifier dans Excel"
+
+#~ msgid "Delete records"
+#~ msgstr "Supprimer des dossiers"
 

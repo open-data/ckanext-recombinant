@@ -1,12 +1,19 @@
 import pytest
 
-from ckan.tests.factories import Organization, Sysadmin
+from ckan.tests.factories import Sysadmin
 from ckanext.recombinant.tests import RecombinantTestBase
 
 from ckanapi import LocalCKAN
 from ckan.plugins.toolkit import config, ObjectNotFound
 from ckanext.recombinant.tables import _get_plugin
 from ckanext.recombinant.logic import _action_get_dataset
+
+try:
+    from ckanext.canada.tests.factories import CanadaOrganization
+    ORG_CLASS = CanadaOrganization
+except ImportError:
+    from ckan.tests.factories import Organization
+    ORG_CLASS = Organization
 
 
 class TestRecombinantLogic(RecombinantTestBase):
@@ -24,7 +31,7 @@ class TestRecombinantLogic(RecombinantTestBase):
         """
         Deleted orgs should not show Recombinant.
         """
-        org = Organization()
+        org = ORG_CLASS()
         _get_plugin().update_config(config)
         self.lc.action.recombinant_create(dataset_type='sample',
                                           owner_org=org['name'])

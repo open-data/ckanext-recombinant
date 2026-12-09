@@ -45,14 +45,18 @@ filters             - Filters on page (req. for package/base_form_page.html)
     {% if rcomb %}
       <ul class="{% block resource_menu_classes %}nav nav-pills mrgn-bttm-sm{% endblock %}">
         {% for r in rcomb.resources %}
-          {% set num_label = _(':') ~ ' ' ~ ungettext('{num} row', '{num} rows', r.get('datastore_rows', 0)).format(num=r.get('datastore_rows', 0)) %}
-          {% if 'error' in r %}
-            {% set num_label = _(':') ~ ' ' ~ (_('Get started…') if r.error == 'not found' else _('Error')) %}
+          {% if not r.revision_table or g.userobj.sysadmin %}
+            {% set num_label = _(':') ~ ' ' ~ ungettext('{num} row', '{num} rows', r.get('datastore_rows', 0)).format(num=r.get('datastore_rows', 0)) %}
+            {% if 'error' in r %}
+              {% set num_label = _(':') ~ ' ' ~ (_('Get started…') if r.error == 'not found' else _('Error')) %}
+            {% endif %}
+            <li {% if r.id == resource.id %}class="active"{% endif %}>
+              <a href="{{- h.url_for('recombinant.preview_table', resource_name=r.name, owner_org=rcomb.owner_org) -}}">
+                {{- _(r.shortname) ~ num_label -}}
+                {%- if r.revision_table and g.userobj.sysadmin -%}{% snippet 'snippets/sysadmin_only.html' %}{%- endif -%}
+              </a>
+            </li>
           {% endif %}
-          <li {% if r.id == resource.id %}class="active"{% endif %}>{%
-            link_for _(r.shortname) ~ num_label,
-            named_route='recombinant.preview_table',
-            resource_name=r.name, owner_org=rcomb.owner_org %}</li>
         {% endfor %}
       </ul>
     {% endif %}
@@ -287,7 +291,10 @@ filters             - Filters on page (req. for package/base_form_page.html)
     {% endfor %}
     {% if not chromo.get('display_card') and resource and 'error' not in resource %}
       {%- if ns.record_count.total > 0 -%}
-        {% snippet 'snippets/' ~ dt_settings.dt_snippet,
+        {% snippet 'snippets/recombinant_datatable.html',
+                  geno=geno,
+                  chromo=chromo,
+                  choice_fields=choice_fields,
                   resource_name=resource.name,
                   resource_id=resource.id,
                   owner_org=rcomb.owner_org,

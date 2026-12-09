@@ -1,4 +1,5 @@
 import re
+from itertools import takewhile
 
 from openpyxl import load_workbook
 from openpyxl.worksheet.worksheet import Worksheet
@@ -8,7 +9,7 @@ from typing import Any, List, Dict, Iterator, Union, Optional, Tuple
 from werkzeug.datastructures import FileStorage as FlaskFileStorage
 from cgi import FieldStorage
 
-from ckan.plugins.toolkit import _
+from ckan.plugins.toolkit import _, h
 
 from ckanext.recombinant.datatypes import canonicalize
 from ckanext.recombinant.errors import BadExcelData
@@ -16,6 +17,12 @@ from ckanext.recombinant.errors import BadExcelData
 
 HEADER_ROWS_V2 = 3
 HEADER_ROWS_V3 = 5
+HEADER_COLS_V3 = 2  # B
+
+HORIZONTAL_COL_OFFSET = 2
+
+SIGNAL_MATCH = re.compile(r'v(?P<version>\d+)-(?P<method>update|insert|upsert)-'
+                          r'(?P<layout>horizontal|vertical)')
 
 
 def read_excel(f: Union[str, FlaskFileStorage, FieldStorage],
@@ -41,7 +48,7 @@ def read_excel(f: Union[str, FlaskFileStorage, FieldStorage],
         #       that users or Excel rename the worksheet
         _sheetname = sheetname.lower()
 
-        if _sheetname == 'reference':
+        if _sheetname == 'reference' or _sheetname == 'choice_helper':
             return
         if _sheetname in bad_sheet_names:
             raise BadExcelData(_('Invalid file for this data type. ' +
@@ -58,15 +65,24 @@ def read_excel(f: Union[str, FlaskFileStorage, FieldStorage],
         # type_ignore_reason: incomplete typing
         sheet: Worksheet = wb[sheetname]
         rowiter = sheet.rows
-        # type_ignore_reason: incomplete typing
-        organization_row = next(rowiter)
 
         # type_ignore_reason: incomplete typing
-        next(rowiter)
-        names_row = next(rowiter)
+        next(rowiter)  # skip title
+        next(rowiter)  # skip field labels
+        #
+        # NOTE: the "meta" row contains:
+        #       ColA: signal
+        #       ColB: owner_org (org name)
+        #       ColC+: datastore field IDs
+        #
+        meta_row = list(takewhile(
+            lambda c: c.value is not None,
+            next(rowiter)
+        ))
+        names_row = list(meta_row)
 
-        org_name = organization_row[0].value
-        sig = names_row[0].value
+        org_name = meta_row[1].value
+        sig = meta_row[0].value
         if org_name and not str(sig).startswith('v3'):
             # v2 template
             yield (
@@ -78,34 +94,61 @@ def read_excel(f: Union[str, FlaskFileStorage, FieldStorage],
                 'upsert')
             continue
 
-        # type_ignore_reason: incomplete typing
-        next(rowiter)
-        example_row = next(rowiter)
-        if (
-            sig != 'v3-update'  # we remove the example from update-only template
-            and example_row[0].value not in ('e.g.', 'ex.')
-        ):
-            raise BadExcelData('Example record on row 5 is missing')
+        # split signals:
+        #   1. version code (e.g. v3)
+        #   2. method (update, insert, or upsert)
+        #   3. template layout (horizontal or vertical)
+        sig_match = re.fullmatch(SIGNAL_MATCH, str(sig))
+        if not sig_match:
+            raise BadExcelData(
+                _("This template is out of date. "
+                  "Please try copying your data into the latest "
+                  "version of the template and uploading again. If this "
+                  "problem continues, send your Excel file to "
+                  "{support} so we may investigate.").format(
+                      support=h.support_email_address()))
+        version = int(sig_match.group('version'))
+        exc_method = sig_match.group('method')
+        template_layout = sig_match.group('layout')
 
-        if sig == 'v3-update':
+        # type_ignore_reason: incomplete typing
+        next(rowiter)  # skip status row
+        example_row = next(rowiter)
+
+        if version == 3 and exc_method != 'update':
+            # assert example row if insert or upsert
+            # NOTE: example row/column excluded in update templates
+            #       with edit_using__id=True
+            example_row_val = example_row[2].value if template_layout == 'vertical' \
+                else example_row[0].value
+            if example_row_val not in ('e.g.', 'ex.'):
+                raise BadExcelData('Example record on row 5 is missing')
+
+        if version == 3 and exc_method == 'update':
             yield (
                 _sheetname,
-                names_row[1].value,
-                ['_id'] + [c.value for c in names_row[2:]],
+                org_name,
+                ['_id'] + [c.value for c in names_row[HORIZONTAL_COL_OFFSET:]],
+                _filter_vertical_bumf(sheet, len(names_row), start_col=4) if
+                template_layout == 'vertical' else
                 _filter_bumf((row[1:] for row in rowiter), HEADER_ROWS_V3),
                 'update')
-        elif sig == 'v3-insert':
+        elif version == 3 and exc_method == 'insert':
             yield (
                 _sheetname,
-                names_row[1].value,
-                [c.value for c in names_row[2:]],
+                org_name,
+                [c.value for c in names_row[HORIZONTAL_COL_OFFSET:]],
+                _filter_vertical_bumf(sheet, len(names_row), start_col=4) if
+                template_layout == 'vertical' else
                 _filter_bumf((row[2:] for row in rowiter), HEADER_ROWS_V3),
                 'insert')
-        elif sig == 'v3':
+        elif version == 3:
             yield (
                 _sheetname,
-                names_row[1].value,
-                [c.value for c in names_row[2:]],
+                org_name,
+                [c.value for c in names_row[HORIZONTAL_COL_OFFSET:]],
+                _filter_vertical_bumf(sheet, len(names_row), start_col=4) if
+                template_layout == 'vertical' else
                 _filter_bumf((row[2:] for row in rowiter), HEADER_ROWS_V3),
                 'upsert')
         else:
@@ -124,6 +167,42 @@ def _filter_bumf(rowiter: Iterator[Any],
         # return next non-empty row
         if not all(_is_bumf(v) for v in values):
             yield i, values
+
+
+def _filter_vertical_bumf(
+        sheet: Worksheet,
+        field_count: int,
+        start_col: int = 4,
+        start_row: int = 6) -> Iterator[Any]:
+    """
+    Transpose a vertical template into logical records.
+
+    Each physical worksheet column represents a record.
+    """
+    rows = list(sheet.iter_rows(
+        min_row=start_row,
+        max_row=start_row + field_count - 1,
+        min_col=start_col
+    ))
+
+    record_count = max(
+        (len(row) for row in rows),
+        default=0
+    )
+
+    for record_num in range(record_count):
+        values = [
+            # type_ignore_reason: incomplete typing
+            unescape(row[record_num].value)  # type: ignore
+            if isinstance(row[record_num].value, str)
+            else row[record_num].value
+            for row in rows
+        ]
+
+        if all(_is_bumf(v) for v in values):
+            break
+
+        yield start_col + record_num, values
 
 
 def _is_bumf(value: Any) -> Union[str, bool]:
