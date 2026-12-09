@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ckanext-recombinant 2.0.0.dev0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-09 15:04+0000\n"
+"POT-Creation-Date: 2026-12-09 15:15+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
@@ -53,18 +53,16 @@ msgid ""
 "Resource already exists for {rname}. Please contact <a "
 "href='mailto:{support}'>{support}</a> for assistance."
 msgstr ""
-"Une ressource existe déjà pour {rname}. Veuillez contacter "
-"<a href=\"mailto:{support}\">{support}</a> pour "
-"obtenir de l'aide."
+"Une ressource existe déjà pour {rname}. Veuillez contacter <a "
+"href=\"mailto:{support}\">{support}</a> pour obtenir de l'aide."
 
 #: ckanext/recombinant/logic.py:105
 msgid ""
 "Dataset already exists for {dtype}. Please contact <a "
 "href='mailto:{support}'>{support}</a> for assistance."
 msgstr ""
-"Un jeu de données existe déjà pour {dtype}. Veuillez contacter "
-"<a href=\"mailto:{support}\">{support}</a> pour "
-"obtenir de l'aide."
+"Un jeu de données existe déjà pour {dtype}. Veuillez contacter <a "
+"href=\"mailto:{support}\">{support}</a> pour obtenir de l'aide."
 
 #: ckanext/recombinant/logic.py:268 ckanext/recombinant/logic.py:271
 #: ckanext/recombinant/views.py:132 ckanext/recombinant/views.py:916
@@ -563,10 +561,10 @@ msgid ""
 "resource worksheet. (\"Paste Special > Unformatted Text\" or "
 "Ctrl+Shift+V)"
 msgstr ""
-"Utilisez les filtres pour trouver les choix souhaités. Cochez ☑ à côté "
-"de chaque choix, puis copiez la liste de codes générée dans le champ "
-"correspondant de la feuille de calcul de la ressource. (\"Paste Special > "
-"Unformatted Text\" ou Ctrl+Shift+V)"
+"Utilisez les filtres pour trouver les choix souhaités. Cochez ☑ à côté de"
+" chaque choix, puis copiez la liste de codes générée dans le champ "
+"correspondant de la feuille de calcul de la ressource. (\"Paste Special >"
+" Unformatted Text\" ou Ctrl+Shift+V)"
 
 #: ckanext/recombinant/write_excel.py:1348
 #, python-format
@@ -1071,7 +1069,7 @@ msgstr "Comparer"
 
 #: ckanext/recombinant/templates/recombinant/record_revisions.html:166
 #, python-format
-msgid "Record %s currently has not revision history."
+msgid "Record %s currently has no revision history."
 msgstr "L’enregistrement %s ne possède actuellement aucun historique de révisions."
 
 #: ckanext/recombinant/templates/recombinant/resource_edit.html:49

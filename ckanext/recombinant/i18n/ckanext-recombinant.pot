@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ckanext-recombinant 2.0.0.dev0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-09 15:04+0000\n"
+"POT-Creation-Date: 2026-12-09 15:15+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1002,7 +1002,7 @@ msgstr ""
 
 #: ckanext/recombinant/templates/recombinant/record_revisions.html:166
 #, python-format
-msgid "Record %s currently has not revision history."
+msgid "Record %s currently has no revision history."
 msgstr ""
 
 #: ckanext/recombinant/templates/recombinant/resource_edit.html:49
