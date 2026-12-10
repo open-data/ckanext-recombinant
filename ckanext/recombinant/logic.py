@@ -1,17 +1,42 @@
 from six import string_types
-from uuid import UUID
-from ckan.plugins.toolkit import _, chained_action, h, side_effect_free
+from uuid import UUID, uuid5
+from ckan.plugins.toolkit import (
+    _,
+    chained_action,
+    h,
+    side_effect_free,
+    config,
+    get_action
+)
+from dictdiffer import diff
 
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Tuple, Union, Optional
 from ckan.types import Context, DataDict, Action, ChainedAction
+from ckanext.recombinant.types import (
+    RecombinantGenoDict,
+    RecombinantChromoDict,
+    RecombinantDict,
+    RecombinantFieldDict
+)
 
-from sqlalchemy import and_
+from sqlalchemy import and_, text as sa_text
+# type_ignore_reason: incomplete typing
+from sqlalchemy.exc import NoResultFound, MultipleResultsFound  # type: ignore
 
 from ckanapi import LocalCKAN, NotFound, ValidationError, NotAuthorized
 from ckan.logic import get_or_bust
 from ckan.model.resource import Resource
+from ckan.model.package import Package
 from ckan.model.group import Group
+from ckan.model import Session
 from ckan.common import asbool
+
+from ckanext.datastore.backend import DatastoreBackend
+from ckanext.datastore.backend.postgres import (
+    DatastorePostgresqlBackend,
+    identifier,
+    literal_string
+)
 
 from ckanext.recombinant.tables import get_geno, get_chromo
 from ckanext.recombinant.errors import (
@@ -22,13 +47,18 @@ from ckanext.recombinant.errors import (
 from ckanext.recombinant.datatypes import datastore_type
 from ckanext.recombinant.helpers import _read_choices_file
 
-from ckanext.datastore.backend.postgres import literal_string
+RECOMBINANT_UUID_NAMESPACE = UUID('7f3c2a91-8e64-4b5d-a0c7-91e2f6b834ad')
 
 
 def recombinant_create(context: Context, data_dict: DataDict):
     '''
     Create a dataset with datastore table(s) for an organization and
     recombinant dataset type.
+
+    NOTE: creates deterministic UUIDs for resources and datasets.
+          - resources: owner_org + resource_name + "_r"
+          - revisions: suffixed with "__revisions"
+          - datasets: owner_org + dataset_type + "_d"
 
     :param dataset_type: recombinant dataset type
     :param owner_org: organization name or id
@@ -40,16 +70,51 @@ def recombinant_create(context: Context, data_dict: DataDict):
             {'owner_org': _("dataset type %s already exists for this organization") %
              data_dict['dataset_type']})
 
-    resources = [
+    resource_ids = {}
+    resources = []
+    for chromo in geno['resources']:
+        gen_id = str(uuid5(RECOMBINANT_UUID_NAMESPACE,
+                           f"{data_dict['owner_org']}_{chromo['resource_name']}_r"))
+        resource_ids[chromo['resource_name']] = gen_id
+        if chromo['revision_table']:
+            tbl = chromo['resource_name'].replace('__revisions', '')
+            if tbl not in resource_ids:
+                raise ValidationError(
+                    {'revision_table': _("Could not find the resource "
+                                         "by the name of %s to revise.") % tbl})
+            gen_id = resource_ids[tbl] + '__revisions'
+            resource_ids[chromo['resource_name']] = gen_id
         # dummy url for old ckan compatibility reasons
-        dict(_resource_fields(chromo), url='http://')
-        for chromo in geno['resources']]
+        resources.append(dict(_resource_fields(chromo), url='http://', id=gen_id))
+
+    gen_id = str(uuid5(RECOMBINANT_UUID_NAMESPACE,
+                       f"{data_dict['owner_org']}_{data_dict['dataset_type']}_d"))
+
+    # check to make sure none of the IDs already exist...
+    for rname, rid in resource_ids.items():
+        if Resource.get(rid):
+            raise ValidationError(
+                {'resources': _("Resource already exists for {rname}. Please contact "
+                                "<a href='mailto:{support}'>{support}</a> "
+                                "for assistance.").format(
+                                    rname=rname,
+                                    support=h.support_email_address()
+                                )})
+    if Package.get(gen_id):
+        raise ValidationError(
+            {'dataset': _("Dataset already exists for {dtype}. Please contact "
+                          "<a href='mailto:{support}'>{support}</a> "
+                          "for assistance.").format(
+                              dtype=data_dict['dataset_type'],
+                              support=h.support_email_address()
+                          )})
 
     dataset = lc.action.package_create(
         type=data_dict['dataset_type'],
         owner_org=data_dict['owner_org'],
         resources=resources,
-        **_dataset_fields(geno))
+        **_dataset_fields(geno),
+        id=gen_id)
 
     dataset = _update_dataset(lc, geno, dataset)
     return _update_datastore(lc, geno, dataset)
@@ -79,7 +144,7 @@ def recombinant_update(context: Context, data_dict: DataDict):
         delete_fields=asbool(data_dict.get('delete_fields', False)))
 
 
-def recombinant_show(context: Context, data_dict: DataDict) -> Dict[str, Any]:
+def recombinant_show(context: Context, data_dict: DataDict) -> RecombinantDict:
     '''
     Return the status of a recombinant dataset including all its tables
     and checking that its metadata is up to date.
@@ -119,6 +184,7 @@ def recombinant_show(context: Context, data_dict: DataDict) -> Dict[str, Any]:
         out['metadata_correct'] = metadata_correct
 
         out['shortname'] = r.get('shortname', resource['description'])
+        out['revision_table'] = r['revision_table']
 
         try:
             ds = lc.action.datastore_search(
@@ -131,6 +197,26 @@ def recombinant_show(context: Context, data_dict: DataDict) -> Dict[str, Any]:
             resources_correct = resources_correct and datastore_correct
             out['datastore_rows'] = ds.get('total', 0)
             out['datastore_active'] = True
+            # compile counts for record states
+            if r['stately_records']:
+                state_field = h.recombinant_get_field(resource['name'], 'record_state')
+                filter_statements = []
+                for k in state_field['choices'].keys():
+                    filter_statements.append(
+                        "COUNT(record_state) FILTER (WHERE "
+                        "record_state = {state_lit}) AS {state}".format(
+                            state_lit=literal_string(k),
+                            state=k))
+                # type_ignore_reason: incomplete typing
+                backend: DatastorePostgresqlBackend = DatastoreBackend.\
+                    get_active_backend()  # type: ignore
+                with backend._get_read_engine().begin() as connection:
+                    results = connection.execute(sa_text("""
+                        SELECT {statements} FROM {res_id};
+                    """.format(statements=', '.join(filter_statements),
+                               res_id=identifier(resource['id'])))
+                               ).mappings().fetchall()
+                    out['datastore_record_state_stats'] = results[0]
         except NotFound:
             out['error'] = 'datastore table missing'
             resources_correct = False
@@ -168,7 +254,7 @@ def recombinant_show(context: Context, data_dict: DataDict) -> Dict[str, Any]:
 
 
 def _action_find_dataset(context: Context, data_dict: DataDict) -> Tuple[
-        LocalCKAN, Dict[str, Any], List[Dict[str, Any]]]:
+        LocalCKAN, RecombinantGenoDict, List[Dict[str, Any]]]:
     '''
     common code for actions that need to check for a dataset based on
     the dataset type and organization name or id
@@ -200,12 +286,13 @@ def _action_find_dataset(context: Context, data_dict: DataDict) -> Tuple[
             dataset_type, owner_org.name,
             'AND id:{0}'.format(dataset_id) if dataset_id else ''),
         include_private=True,
-        rows=2)
+        rows=2,
+        extras={'__RECOMBINANT_CONTEXT__': True})
     return lc, geno, result['results']
 
 
 def _action_get_dataset(context: Context, data_dict: DataDict) -> Tuple[
-        LocalCKAN, Dict[str, Any], Dict[str, Any]]:
+        LocalCKAN, RecombinantGenoDict, Dict[str, Any]]:
     '''
     common code for actions that need to retrieve a dataset based on
     the dataset type and organization name or id
@@ -223,7 +310,7 @@ def _action_get_dataset(context: Context, data_dict: DataDict) -> Tuple[
 
 
 def _update_dataset(lc: LocalCKAN,
-                    geno: Dict[str, Any],
+                    geno: RecombinantGenoDict,
                     dataset: Dict[str, Any],
                     delete_resources: bool = False) -> Dict[str, Any]:
     """
@@ -277,7 +364,7 @@ def _update_dataset(lc: LocalCKAN,
 
 
 def _update_datastore(lc: LocalCKAN,
-                      geno: Dict[str, Any],
+                      geno: RecombinantGenoDict,
                       dataset: Dict[str, Any],
                       force_update: bool = False,
                       delete_fields: bool = False):
@@ -287,7 +374,7 @@ def _update_datastore(lc: LocalCKAN,
     geno for existing dataset.
     """
     resource_ids = dict((r['name'], r['id']) for r in dataset['resources'])
-    datastore_text_types = geno.get('datastore_text_types', False)
+    datastore_text_types = geno.get('datastore_text_types', [])
 
     for chromo in geno['resources']:
         assert chromo['resource_name'] in resource_ids, (
@@ -323,7 +410,7 @@ def _update_datastore(lc: LocalCKAN,
                     new_fields.append(f)
                 fields = new_fields
 
-        trigger_names = _update_triggers(lc, chromo)
+        trigger_names = _update_triggers(lc, chromo, geno)
 
         chromo_foreign_keys = chromo.get('datastore_foreign_keys', None)
         foreign_keys = {}
@@ -338,20 +425,51 @@ def _update_datastore(lc: LocalCKAN,
                 else:
                     foreign_keys[f_table] = field_map
 
+        indices = chromo.get('datastore_indexes', [])
+        if isinstance(indices, str):
+            if not indices:
+                indices = []
+            else:
+                indices = [indices]
+        if chromo['stately_records']:
+            indices.append('record_state')
         lc.action.datastore_create(
             resource_id=resource_id,
             fields=fields,
             delete_fields=do_delete_fields,
             primary_key=chromo.get('datastore_primary_key', []),
             foreign_keys=foreign_keys,
-            indexes=chromo.get('datastore_indexes', []),
-            triggers=[{'function': str(f)} for f in trigger_names],
+            indexes=indices,
+            triggers=[{'function': str(f)} for f
+                      in trigger_names['BEFORE INSERT OR UPDATE']],
+            delete_triggers=[{'function': str(f)} for f
+                             in trigger_names['BEFORE DELETE']],
             force=True)
+        if chromo.get('custom_psql'):
+            custom_psql = chromo['custom_psql'].format(
+                index_name=resource_id.replace('-', '_'),
+                table_name=identifier(resource_id))
+            # type_ignore_reason: incomplete typing
+            backend: DatastorePostgresqlBackend = DatastoreBackend.\
+                get_active_backend()  # type: ignore
+            with backend._get_write_engine().begin() as connection:
+                connection.execute(sa_text(custom_psql))
 
 
-def _update_triggers(lc: LocalCKAN, chromo: Dict[str, Any]) -> List[str]:
-    definitions = dict(chromo.get('trigger_strings', {}))
-    trigger_names = []
+def _update_triggers(lc: LocalCKAN, chromo: RecombinantChromoDict,
+                     geno: RecombinantGenoDict) -> Dict[str, List[str]]:
+    definitions: Dict[str, Any] = dict(chromo.get('trigger_strings', {}))
+    trigger_names = {
+        'BEFORE INSERT OR UPDATE': [],
+        'BEFORE DELETE': [],
+    }
+
+    definitions['sequence_name'] = None
+    definitions['sequence_modulo_offset'] = None
+    if chromo.get('use_sequence') and geno.get('datastore_create_sequences'):
+        definitions['sequence_name'] = chromo['use_sequence']
+        definitions['sequence_modulo_offset'] = geno[
+            'datastore_create_sequences'][chromo['use_sequence']]
 
     for f in chromo['fields']:
         if 'choices' in f:
@@ -369,13 +487,15 @@ def _update_triggers(lc: LocalCKAN, chromo: Dict[str, Any]) -> List[str]:
                         name=f['datastore_id']))
             definitions[f['datastore_id']] = sorted(_read_choices_file(chromo, f))
 
-    for tr in chromo.get('triggers', []):
-        if isinstance(tr, dict):
-            if len(tr) != 1:
+    def _maybe_create_psql_func(trigger_definition: Union[Dict[str, str], str],
+                                trigger_type: str):
+        if isinstance(trigger_definition, dict):
+            if len(trigger_definition) != 1:
                 raise RecombinantConfigurationError(
-                    "inline trigger may have only one key: " + repr(tr.keys()))
-            ((trname, trcode),) = tr.items()
-            trigger_names.append(trname)
+                    "inline trigger may have only one key: " + repr(
+                        trigger_definition.keys()))
+            ((trname, trcode),) = trigger_definition.items()
+            trigger_names[trigger_type].append(trname)
             try:
                 lc.action.datastore_function_create(
                     name=str(trname),
@@ -387,32 +507,42 @@ def _update_triggers(lc: LocalCKAN, chromo: Dict[str, Any]) -> List[str]:
             except NotAuthorized:
                 pass  # normal users won't be able to reset triggers
         else:
-            trigger_names.append(tr)
+            trigger_names[trigger_type].append(trigger_definition)
+
+    for tr in chromo.get('triggers', []):
+        _maybe_create_psql_func(tr, 'BEFORE INSERT OR UPDATE')
+
+    for tr in chromo.get('delete_triggers', []):
+        _maybe_create_psql_func(tr, 'BEFORE DELETE')
+
     return trigger_names
 
 
 def _pg_value(value: Any) -> str:
+    if value is None:
+        return 'NULL'
     if isinstance(value, string_types):
         return literal_string(str(value))
-
+    if isinstance(value, int):
+        return str(value)
     return 'ARRAY[' + ','.join(literal_string(str(c)) for c in value) + ']'
 
 
-def _dataset_fields(geno: Dict[str, Any]) -> Dict[str, Any]:
+def _dataset_fields(geno: RecombinantGenoDict) -> Dict[str, Any]:
     """
     return the dataset metadata fields created for dataset definition geno
     """
     return {'title': geno['title'], 'notes': geno.get('notes', '')}
 
 
-def _dataset_match(geno: Dict[str, Any], dataset: Dict[str, Any]) -> bool:
+def _dataset_match(geno: RecombinantGenoDict, dataset: Dict[str, Any]) -> bool:
     """
     return True if dataset metadata matches expected fields for dataset type dt
     """
     return all(dataset[k] == v for (k, v) in _dataset_fields(geno).items())
 
 
-def _resource_fields(chromo: Dict[str, Any]) -> Dict[str, Any]:
+def _resource_fields(chromo: RecombinantChromoDict) -> Dict[str, Any]:
     """
     return the resource metadata fields created for resource definition chromo
     """
@@ -421,7 +551,7 @@ def _resource_fields(chromo: Dict[str, Any]) -> Dict[str, Any]:
             'url_type': 'datastore'}
 
 
-def _resource_match(chromo: Dict[str, Any], resource: Dict[str, Any]) -> bool:
+def _resource_match(chromo: RecombinantChromoDict, resource: Dict[str, Any]) -> bool:
     """
     return True if resource metadatas matches expected fields for sheet r
     """
@@ -441,7 +571,7 @@ def datastore_column_type(t: str, text_types: List[str]) -> str:
     return 'int' if t in ('year', 'month') else t
 
 
-def datastore_fields(fs: List[Dict[str, Any]], text_types: List[str]) -> List[
+def datastore_fields(fs: List[RecombinantFieldDict], text_types: List[str]) -> List[
         Dict[str, Any]]:
     """
     return the datastore field definitions for fields fs
@@ -453,25 +583,27 @@ def datastore_fields(fs: List[Dict[str, Any]], text_types: List[str]) -> List[
             if not f.get('published_resource_computed_field', False)]
 
 
-def _datastore_match(fs: List[Dict[str, Any]], fields: List[Dict[str, Any]]) -> bool:
+def _datastore_match(fs: List[RecombinantFieldDict],
+                     ds_fields: List[Dict[str, Any]]) -> bool:
     """
     return True if existing datastore column fields include fields
     defined in fs.
     """
     # XXX: does not check types or extra columns at this time
-    existing = set(c['id'] for c in fields)
+    existing = set(c['id'] for c in ds_fields)
     return all(f['datastore_id'] in existing for f in fs
                if not f.get('published_resource_computed_field', False))
 
 
-def _schema_match(fs: List[Dict[str, Any]], fields: List[Dict[str, Any]]) -> bool:
+def _schema_match(fs: List[RecombinantFieldDict],
+                  ds_fields: List[Dict[str, Any]]) -> bool:
     """
     return True if datastore column fields are all fields defined in fs.
     """
     # XXX: does not check types or extra columns at this time
     existing = set(f['datastore_id'] for f in fs
                    if not f.get('published_resource_computed_field', False))
-    return all(c['id'] in existing for c in fields
+    return all(c['id'] in existing for c in ds_fields
                if c['id'] != '_id')
 
 
@@ -544,6 +676,26 @@ def recombinant_datastore_info(up_func: Action,
     return info
 
 
+def _org_id_from_res_id(resource_id: Optional[str] = None) -> Optional[str]:
+    """
+    Get a Resource's Organization name/abbreviation from the database.
+    """
+    if not resource_id:
+        return
+    try:
+        return Session.query(Group.id).join(
+            Package,
+            Group.id == Package.owner_org).join(
+                Resource,
+                Resource.package_id == Package.id).filter(
+                and_(
+                    Resource.id == resource_id,
+                    Resource.state == "active",
+                    Package.state == "active")).one()[0]
+    except (NoResultFound, MultipleResultsFound):
+        return
+
+
 @chained_action
 def recombinant_datastore_upsert(up_func: Action,
                                  context: Context,
@@ -551,6 +703,11 @@ def recombinant_datastore_upsert(up_func: Action,
     """
     Wraps datastore_upsert action to split Validation Errors with format_trigger_error.
     """
+    resid = data_dict.get('resource_id', data_dict.get('id'))
+    if resid and resid.endswith('__revisions'):
+        orgid = _org_id_from_res_id(resid)
+        if orgid and not h.check_access('organization_update', {'id': orgid}):
+            raise NotAuthorized(_('Cannot modify revisions'))
     try:
         return up_func(context, data_dict)
     except ValidationError as e:
@@ -648,3 +805,117 @@ def recombinant_package_show(up_func: Action,
     if not resource or not resource.package_id:
         raise NotFound
     return up_func(context, dict(data_dict, id=resource.package_id))
+
+
+@side_effect_free
+def recombinant_record_history(context: Context,
+                               data_dict: DataDict) -> List[Dict[str, Any]]:
+    """
+    Show the full, extensive history of record changes via the
+    special __revisions table for a Recombinant resource.
+
+    Requires the resource_id and the _id of the record.
+    """
+    _id_label = config['ckanext.recombinant._id.label']
+    record_id = data_dict.get(_id_label, data_dict.get('_id'))
+    res_id = data_dict.get('resource_id', data_dict.get('id'))
+    if not res_id:
+        raise ValidationError(_('resource_id or id parameter required'))
+    if not record_id:
+        raise ValidationError(_('%s or _id parameter required') % _id_label)
+
+    filters = {'_id': record_id}
+    rev_filters = {f'original_{_id_label}': record_id}
+    result = get_action('datastore_search')(context, {
+        'resource_id': res_id,
+        'filters': filters,
+        'limit': 1,
+    })
+
+    record = {}
+    if len(result['records']) > 0:
+        record = result['records'][0]
+        record.pop('_id', None)
+        record['deleted'] = False
+    else:
+        # deleted records can still have revision history
+        for f in result['fields']:
+            if f['id'] == '_id':
+                continue
+            record[f['id']] = None
+        record['deleted'] = True
+    record['revision_number'] = 'current'
+    record['original_record_created'] = record.get('record_created')
+    record['original_record_modified'] = record.get('record_modified')
+    record['original_user_modified'] = record.get('user_modified')
+
+    revisions = []
+    limit = 500
+    offset = 0
+    try:
+        while True:
+            result = get_action('datastore_search')(context, {
+                'resource_id': f'{res_id}__revisions',
+                'filters': rev_filters,
+                'limit': limit,
+                'offset': offset,
+                'sort': 'revision_number asc',
+                'fields': list(record.keys())
+            })
+            records = result['records']
+            revisions.extend(records)
+            if len(records) < limit:
+                break
+            offset += limit
+    except (ValidationError, NotFound):
+        raise NotFound(_('Revisions table not found for "%s"') % res_id)
+
+    excluded_fields = {
+        '_id',
+        f'original_{_id_label}',
+        'revision_number',
+    }
+    key_mapping = {
+        f'original_{_id_label}': _id_label,
+        'original_record_created': 'record_created',
+        'original_record_modified': 'record_modified',
+        'original_user_modified': 'user_modified',
+    }
+
+    def record_snapshot(record: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            key_mapping.get(key, key): value
+            for key, value in record.items()
+            if key not in excluded_fields
+        }
+
+    snapshots = []
+    if not record['deleted']:
+        snapshots = revisions + [record]
+    else:
+        dupe_rev = dict(revisions[-1])
+        dupe_rev['deleted'] = False
+        snapshots = revisions[:-1] + [dupe_rev] + [revisions[-1]]
+    snapshots = [
+        {
+            'revision_number': s['revision_number'],
+            'modified': s.get('original_record_modified'),
+            'record': record_snapshot(s),
+        }
+        for s in snapshots
+    ]
+    history = []
+    for i, snapshot in enumerate(snapshots):
+        changes = []
+        if i > 0:
+            previous = snapshots[i - 1]['record']
+            current = snapshot['record']
+            changes = list(diff(previous, current))
+        history.append({
+            'revision_number': snapshot['revision_number'],
+            'modified': snapshot['modified'],
+            'record': snapshot['record'],
+            'changes': changes,
+        })
+
+    return history

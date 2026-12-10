@@ -1,0 +1,1 @@
+Added Record Revisions capabilities. A revision table must end with the resource_name of `__revisions` and define `revision_table: true`. The majority of the revisions logic is handled in YAML anchor elemenents and triggers.

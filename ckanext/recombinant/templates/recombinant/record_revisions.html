@@ -1,0 +1,168 @@
+{#
+Preview a single Recombinant DataStore record revisions
+
+rcomb           - The Recombinant dict
+geno            - The Recombinant Geno dict
+chromo          - The Recombinant Chromo dict
+pk_fields       - List of strings of primary keys
+choice_fields   - Dict of choice fields
+dataset         - The dataset dict
+resource        - The resource dict
+organization    - The organization dict
+_id             - String of record _id value
+_id_field       - Dict of the _id field
+record          - The DataStore record dict
+revisions       - The list of DataStore record revision dicts
+#}
+{% extends "page.html" %}
+
+{%- set can_modify_revs = h.check_access('organization_update', {'id': organization.id}) -%}
+{%- set can_modify_recs = h.check_access('view_org_members', {'id': organization.id}) %}
+
+{% block links %}
+  {{ super() }}
+  {% asset 'recombinant/main_css' %}
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  {% asset 'recombinant/recombinant_revisions' %}
+{% endblock %}
+
+{%- macro organization_display_name(org, trunc) -%}
+  {%- block organization_display scoped -%}
+    {%- set org_title = h.get_translated(org, 'title') or org.name -%}
+    {{- org_title|truncate(trunc) if trun else org_title -}}
+  {%- endblock -%}
+{%- endmacro -%}
+
+{% block breadcrumb_content %}
+  <li>{% link_for _(chromo['title']), named_route='recombinant.type_redirect',
+    resource_name=chromo.resource_name %}</li>
+  <li>{% link_for organization_display_name(organization, 60), named_route='recombinant.preview_table',
+    resource_name=chromo.resource_name, owner_org=organization.name %}</li>
+  <li class="active"><a href="javascript:void(0);" title="{{ _id }} Revisions">{{ _id }} {{ _('Revisions') }}</a></li>
+{% endblock %}
+
+{% block subtitle %}{{ _(chromo['title']) }} - {{ organization_display_name(organization) }} - {{ _id }} - {{ _('Revisions') }}{% endblock %}
+
+{% block content_primary_nav %}
+  {%- if request.args.get('came_from', 'preview_table') == 'preview_record' -%}
+    <li><a href="{{ h.url_for('recombinant.preview_record', resource_name=chromo.resource_name, owner_org=organization.name, _id=_id) }}"><i class="fa fa-arrow-left" aria-hidden="true"></i>&nbsp;{{ _('Record Preview') }}</a></li>
+  {%- else -%}
+    <li><a href="{{ h.url_for('recombinant.preview_table', resource_name=chromo.resource_name, owner_org=organization.name) }}"><i class="fa fa-arrow-left" aria-hidden="true"></i>&nbsp;{{ _('All Records') }}</a></li>
+  {%- endif -%}
+{% endblock %}
+
+{% block primary_content_inner %}
+  {%- if revisions -%}
+    {%- set right = request.args.get('right', 'current') -%}
+    {%- set left = request.args.get('left', revisions[0].revision_number) -%}
+    {%- set _id_label = _id_field['label'] -%}
+    {%- set ns = namespace(left=left, left_obj={}, left_edit=(), right=right, right_obj={}, rigth_edit=(), fields=[(_id_label, _(_id_label)), ('deleted', _('Is Deleted'))]) -%}
+    {%- if left|string == 'current' -%}
+      {%- if can_modify_recs -%}
+        {%- set ns.left_edit = (_('Edit Current Record'), h.url_for('recombinant.update_record', resource_name=chromo.resource_name, owner_org=organization.name, _id=record['_id'])) -%}
+      {%- endif -%}
+      {%- set ns.left_obj = {'deleted': record.get('deleted', false)} -%}
+      {%- for key, value in record.items() -%}
+          {% set new_key = {'_id': _id_label}.get(key, key) %}
+          {% do ns.left_obj.update({new_key: value}) %}
+      {%- endfor -%}
+    {%- endif -%}
+    {%- if right|string == 'current' -%}
+      {%- if can_modify_recs -%}
+        {%- set ns.right_edit = (_('Edit Current Record'), h.url_for('recombinant.update_record', resource_name=chromo.resource_name, owner_org=organization.name, _id=record['_id'])) -%}
+      {%- endif -%}
+      {%- set ns.right_obj = {'deleted': record.get('deleted', false)} -%}
+      {%- for key, value in record.items() -%}
+          {% set new_key = {'_id': _id_label}.get(key, key) %}
+          {% do ns.right_obj.update({new_key: value}) %}
+      {%- endfor -%}
+    {%- endif -%}
+    {%- set choices = [('current', _('Current') ~ ' (' ~ h.render_datetime(record.record_modified or record.record_created, '%B %-d, %Y %I:%M:%S %p [UTC]', with_hours=True) ~ ')')] -%}
+    {% for r in revisions %}
+      {%- do choices.append((r.revision_number, _('Revision Number: ') ~ r.revision_number ~ ' (' ~ h.render_datetime(r.record_modified or r.record_created, '%B %-d, %Y %I:%M:%S %p [UTC]', with_hours=True) ~ ')')) -%}
+      {%- if left|string == r.revision_number|string -%}
+        {%- if can_modify_revs -%}
+          {%- set ns.left_edit = (_('Edit Revision'), h.url_for('recombinant.update_record', resource_name=chromo.resource_name ~ '__revisions', owner_org=organization.name, _id=r['_id'])) -%}
+        {%- endif -%}
+        {%- for key, value in r.items() -%}
+          {%- if key not in ['_id', 'revision_number', 'record_created', 'record_modified', 'user_modified'] -%}
+            {% set new_key = {'original_' ~ _id_label: _id_label,
+                              'original_record_created': 'record_created',
+                              'original_record_modified': 'record_modified',
+                              'original_user_modified': 'user_modified'}.get(key, key) %}
+            {% do ns.left_obj.update({new_key: value}) %}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- endif -%}
+      {%- if right|string == r.revision_number|string -%}
+        {%- if can_modify_revs -%}
+          {%- set ns.right_edit = (_('Edit Revision'), h.url_for('recombinant.update_record', resource_name=chromo.resource_name ~ '__revisions', owner_org=organization.name, _id=r['_id'])) -%}
+        {%- endif -%}
+        {%- for key, value in r.items() -%}
+          {%- if key not in ['_id', 'revision_number', 'record_created', 'record_modified', 'user_modified'] -%}
+            {% set new_key = {'original_' ~ _id_label: _id_label,
+                              'original_record_created': 'record_created',
+                              'original_record_modified': 'record_modified',
+                              'original_user_modified': 'user_modified'}.get(key, key) %}
+            {% do ns.right_obj.update({new_key: value}) %}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- endif -%}
+    {%- endfor -%}
+    {%- for f in chromo.fields -%}
+      {%- if not f.get('published_resource_computed_field') -%}
+        {%- do ns.fields.append((f.datastore_id, h.recombinant_language_text(f.label))) -%}
+      {%- endif -%}
+    {%- endfor -%}
+    <div id='recombinant-revisions-viewer-select'>
+      <form method="GET" action="{{ h.url_for('recombinant.record_revisions', resource_name=chromo.resource_name, owner_org=organization.name, _id=_id) }}">
+        <label for='left'>{{ _('View changes between') }}</label>&nbsp;
+        <select id="left" name="left" autocomplete="off">
+          {% for _val, _label in choices %}
+            <option value="{{ _val }}" {% if _val|string == left|string %}selected{% endif %}>
+              {{ _label }}
+            </option>
+          {% endfor %}
+        </select>
+        &nbsp;<span>and</span>&nbsp;
+        <select id="right" name="right" autocomplete="off">
+          {% for _val, _label in choices %}
+            <option value="{{ _val }}" {% if _val|string == right|string %}selected{% endif %}>
+              {{ _label }}
+            </option>
+          {% endfor %}
+        </select>&nbsp;
+        <button type="submit" class="btn btn-primary btn-sm">
+          {{ _('Compare') }}
+        </button>
+      </form>
+    </div>
+    <div id='recombinant-revisions-viewer-title'>
+      <div>
+        <h2>{%- if left == 'current' -%}{{- _('Current') -}}{%- else -%}{{- _('Revision Number: ') ~ left -}}{%- endif -%}</h2>
+        {%- if ns.left_edit -%}
+          <a class='btn btn-primary btn-sm' href='{{- ns.left_edit[1] -}}'>{{- ns.left_edit[0] -}}</a>
+        {%- endif -%}
+      </div>
+      <div>
+        <h2>{%- if right == 'current' -%}{{- _('Current') -}}{%- else -%}{{- _('Revision Number: ') ~ right -}}{%- endif -%}</h2>
+        {%- if ns.right_edit -%}
+          <a class='btn btn-primary btn-sm' href='{{- ns.right_edit[1] -}}'>{{- ns.right_edit[0] -}}</a>
+        {%- endif -%}
+      </div>
+    </div>
+    <div id='recombinant-revisions-viewer'
+         data-module='recombinant-revisions-diffs'
+         data-module-fields='{{- ns.fields|tojson|forceescape -}}'
+         data-module-left='{{- ns.left_obj|tojson|forceescape -}}'
+         data-module-right='{{- ns.right_obj|tojson|forceescape -}}'
+         data-module-left_num='{{- ns.left -}}'
+         data-module-right_num='{{- ns.right -}}'
+         data-module-locale='{{- h.lang() -}}'></div>
+  {%- else -%}
+    <p>{{- _('Record %s currently has no revision history.') % _id -}}</p>
+  {%- endif -%}
+{% endblock %}
