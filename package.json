@@ -11,7 +11,7 @@
     "gulp-terser": "^2.1.0",
     "pyright": "1.1.386",
     "sass": "^1.96.0",
-    "terser": "^5.44.1"
+    "terser": "^5.51.4"
   },
   "scripts": {
     "build:css": "gulp buildCSS",
