@@ -1,1 +1,0 @@
-Validate recombinant owner_org names against the group/org name schema (2–100 characters of [a-z0-9_-]) before view context lookups, so malformed inventory org paths return 400 instead of reaching DB queries.

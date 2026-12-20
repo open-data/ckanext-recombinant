@@ -1175,6 +1175,7 @@ def resource_redirect(package_type: str, id: str, resource_id: str) -> Response:
 
 
 @recombinant.route('/recombinant/<resource_name>/<owner_org>', methods=['GET', 'POST'])
+@nocache_store
 def preview_table(resource_name: str,
                   owner_org: str) -> Union[str, Response]:
     """
