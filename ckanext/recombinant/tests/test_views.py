@@ -172,3 +172,21 @@ class TestRecombinantViews(RecombinantTestBase):
         expected = h.url_for('recombinant.published_schema_json',
                              dataset_type='sample')
         assert offset == expected
+
+    def test_preview_rejects_malformed_owner_org(self, app):
+        app.get('/recombinant/sample/' + ('A' * 101),
+                extra_environ=self.extra_environ_tester,
+                environ_overrides=self.extra_environ_tester,
+                status=400)
+
+    def test_preview_anon_redirects_to_login(self, app):
+        response = app.get('/recombinant/sample/test',
+                           follow_redirects=False)
+        assert response.status_code in (302, 303)
+        assert '/user/login' in response.headers['Location']
+
+    def test_preview_missing_org_is_404(self, app):
+        app.get('/recombinant/sample/test',
+                extra_environ=self.extra_environ_tester,
+                environ_overrides=self.extra_environ_tester,
+                status=404)

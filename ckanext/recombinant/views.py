@@ -101,6 +101,15 @@ def _get_recombinant_view_context_vars(
     NOTE: each view method is still responsible for handling
           RecombinantViewNotFound and returning abort(404, e)
     """
+    # Match group/org name schema: [a-z0-9_-], length 2-100 (AppScan)
+    if (
+        not owner_org
+        or len(owner_org) < 2
+        or len(owner_org) > 100
+        or not re.fullmatch(r'[a-z0-9_\-]+', owner_org)
+    ):
+        abort(400, _('Invalid request parameter.'))
+
     try:
         chromo = get_chromo(resource_name)
     except RecombinantException:
@@ -1166,6 +1175,7 @@ def resource_redirect(package_type: str, id: str, resource_id: str) -> Response:
 
 
 @recombinant.route('/recombinant/<resource_name>/<owner_org>', methods=['GET', 'POST'])
+@nocache_store
 def preview_table(resource_name: str,
                   owner_org: str) -> Union[str, Response]:
     """
