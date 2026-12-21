@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ckanext-recombinant 2.0.0.dev0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-09 15:15+0000\n"
+"POT-Creation-Date: 2026-12-21 20:18+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
@@ -38,17 +38,17 @@ msgstr ""
 "Impossible de supprimer l’entrepôt de données pour le type : %s. Utilisez"
 " plutôt datastore_records_delete."
 
-#: ckanext/recombinant/logic.py:70
+#: ckanext/recombinant/logic.py:72
 #, python-format
 msgid "dataset type %s already exists for this organization"
 msgstr "Le jeu de données de type %s existe déjà pour cette organisation."
 
-#: ckanext/recombinant/logic.py:83
+#: ckanext/recombinant/logic.py:85
 #, python-format
 msgid "Could not find the resource by the name of %s to revise."
 msgstr "Impossible de trouver la ressource nommée %s à réviser."
 
-#: ckanext/recombinant/logic.py:97
+#: ckanext/recombinant/logic.py:99
 msgid ""
 "Resource already exists for {rname}. Please contact <a "
 "href='mailto:{support}'>{support}</a> for assistance."
@@ -56,7 +56,7 @@ msgstr ""
 "Une ressource existe déjà pour {rname}. Veuillez contacter <a "
 "href=\"mailto:{support}\">{support}</a> pour obtenir de l'aide."
 
-#: ckanext/recombinant/logic.py:105
+#: ckanext/recombinant/logic.py:107
 msgid ""
 "Dataset already exists for {dtype}. Please contact <a "
 "href='mailto:{support}'>{support}</a> for assistance."
@@ -64,39 +64,47 @@ msgstr ""
 "Un jeu de données existe déjà pour {dtype}. Veuillez contacter <a "
 "href=\"mailto:{support}\">{support}</a> pour obtenir de l'aide."
 
-#: ckanext/recombinant/logic.py:268 ckanext/recombinant/logic.py:271
+#: ckanext/recombinant/logic.py:270 ckanext/recombinant/logic.py:273
 #: ckanext/recombinant/views.py:132 ckanext/recombinant/views.py:916
 #: ckanext/recombinant/views.py:1211
 msgid "Organization not found"
 msgstr "Organisation non trouvée"
 
-#: ckanext/recombinant/logic.py:277
+#: ckanext/recombinant/logic.py:279
 msgid "Recombinant dataset type not found"
 msgstr "Type de jeux de données recombinant non trouvé"
 
-#: ckanext/recombinant/logic.py:306
+#: ckanext/recombinant/logic.py:308
 msgid "Multiple datasets exist for type {0} org {1}"
 msgstr "Plusieurs jeux de données existent pour le type {0} org {1}."
 
-#: ckanext/recombinant/logic.py:710
+#: ckanext/recombinant/logic.py:679
+msgid "label"
+msgstr "étiquette"
+
+#: ckanext/recombinant/logic.py:681
+msgid "description"
+msgstr "description"
+
+#: ckanext/recombinant/logic.py:738
 msgid "Cannot modify revisions"
 msgstr "Modification des révisions interdite."
 
-#: ckanext/recombinant/logic.py:823
+#: ckanext/recombinant/logic.py:864
 msgid "resource_id or id parameter required"
 msgstr "Le paramètre resource_id ou id est requis"
 
-#: ckanext/recombinant/logic.py:825
+#: ckanext/recombinant/logic.py:866
 #, python-format
 msgid "%s or _id parameter required"
 msgstr "Le paramètre %s ou _id est requis"
 
-#: ckanext/recombinant/logic.py:871 ckanext/recombinant/views.py:2545
+#: ckanext/recombinant/logic.py:912 ckanext/recombinant/views.py:2547
 #, python-format
 msgid "Revisions table not found for \"%s\""
 msgstr "Table des révisions introuvable pour « %s »"
 
-#: ckanext/recombinant/read_excel.py:54 ckanext/recombinant/views.py:2050
+#: ckanext/recombinant/read_excel.py:54 ckanext/recombinant/views.py:2052
 msgid ""
 "Invalid file for this data type. Sheet must be labeled \"{0}\", but you "
 "supplied a sheet labeled \"{1}\""
@@ -104,7 +112,7 @@ msgstr ""
 "Fichier non valide pour ce type de données. La feuille doit être "
 "étiquetée \"{0}\", mais vous avez fourni une feuille étiquetée \"{1}\\"
 
-#: ckanext/recombinant/read_excel.py:104 ckanext/recombinant/views.py:2086
+#: ckanext/recombinant/read_excel.py:104 ckanext/recombinant/views.py:2088
 msgid ""
 "This template is out of date. Please try copying your data into the "
 "latest version of the template and uploading again. If this problem "
@@ -114,6 +122,14 @@ msgstr ""
 "dernière version du modèle et de le téléverser à nouveau. Si ce problème "
 "persiste, envoyez votre fichier Excel à {support} afin que nous puissions"
 " trouver le problème."
+
+#: ckanext/recombinant/strings.py:7
+msgid "open_canada_id"
+msgstr "ouvert_canada_id"
+
+#: ckanext/recombinant/strings.py:8
+msgid "Unique record identifier on open.canada.ca"
+msgstr "Identifiant unique de l’enregistrement sur ouvert.canada.ca"
 
 #: ckanext/recombinant/validators.py:20
 msgid "Cannot assign foreign keys to a non-recombinant resource."
@@ -129,7 +145,6 @@ msgstr "Type Recombinant %s introuvable"
 
 #: ckanext/recombinant/views.py:115 ckanext/recombinant/views.py:123
 #: ckanext/recombinant/views.py:138 ckanext/recombinant/views.py:794
-#: ckanext/recombinant/views.py:1386
 msgid "Resource not found"
 msgstr "Ressource non trouvée"
 
@@ -139,7 +154,7 @@ msgid "Excel Templating is not supported for %s"
 msgstr "La création de modèles Excel n’est pas prise en charge pour %s"
 
 #: ckanext/recombinant/views.py:214 ckanext/recombinant/views.py:283
-#: ckanext/recombinant/views.py:668 ckanext/recombinant/views.py:1953
+#: ckanext/recombinant/views.py:668 ckanext/recombinant/views.py:1955
 msgid "Form not submitted, please try again."
 msgstr "Le formulaire n'a pas été soumis, veuillez réessayer."
 
@@ -152,8 +167,8 @@ msgid "Your file was successfully uploaded into the central system."
 msgstr "Votre fichier a été téléchargé avec succès dans le système central."
 
 #: ckanext/recombinant/views.py:277 ckanext/recombinant/views.py:428
-#: ckanext/recombinant/views.py:543 ckanext/recombinant/views.py:1970
-#: ckanext/recombinant/views.py:2058
+#: ckanext/recombinant/views.py:543 ckanext/recombinant/views.py:1972
+#: ckanext/recombinant/views.py:2060
 msgid "User {0} not authorized to update resource {1}"
 msgstr "L'utilisateur {0} n'est pas autorisé à mettre à jour la ressource {1}"
 
@@ -186,8 +201,8 @@ msgstr "Plusieurs enregistrements correspondants ont été trouvés pour \"%s\""
 
 #: ckanext/recombinant/views.py:491 ckanext/recombinant/views.py:586
 #: ckanext/recombinant/views.py:625 ckanext/recombinant/views.py:761
-#: ckanext/recombinant/views.py:772 ckanext/recombinant/views.py:1743
-#: ckanext/recombinant/views.py:1914
+#: ckanext/recombinant/views.py:772 ckanext/recombinant/views.py:1745
+#: ckanext/recombinant/views.py:1916
 msgid "Not found"
 msgstr "Non trouvé"
 
@@ -226,7 +241,7 @@ msgstr ""
 "%s"
 
 #: ckanext/recombinant/views.py:817 ckanext/recombinant/views.py:1347
-#: ckanext/recombinant/views.py:1487 ckanext/recombinant/views.py:2536
+#: ckanext/recombinant/views.py:1489 ckanext/recombinant/views.py:2538
 #, python-format
 msgid "Unauthorized to read resource %s"
 msgstr "Vous n'êtes pas autorisé à lire la ressource %s"
@@ -236,7 +251,7 @@ msgid "Recombinant dataset_type not found"
 msgstr "Type de jeux de données recombinant_non trouvé"
 
 #: ckanext/recombinant/views.py:988 ckanext/recombinant/views.py:1011
-#: ckanext/recombinant/views.py:2510
+#: ckanext/recombinant/views.py:2512
 msgid "title"
 msgstr "titre"
 
@@ -282,7 +297,7 @@ msgstr "Ressources créées avec succès."
 msgid "Resource successfully created."
 msgstr "Ressource créée avec succès."
 
-#: ckanext/recombinant/views.py:1293 ckanext/recombinant/views.py:1977
+#: ckanext/recombinant/views.py:1293 ckanext/recombinant/views.py:1979
 msgid "Resources successfully refreshed."
 msgstr "Les ressources ont été actualisées avec succès."
 
@@ -291,106 +306,106 @@ msgstr "Les ressources ont été actualisées avec succès."
 msgid "Invalid search parameter \"%s\". Expected: %s"
 msgstr "Paramètre de recherche « %s » invalide. Valeur attendue : %s."
 
-#: ckanext/recombinant/views.py:1462 ckanext/recombinant/views.py:2506
+#: ckanext/recombinant/views.py:1464 ckanext/recombinant/views.py:2508
 msgid "Not authorized to view resource."
 msgstr "Non autorisé à consulter la ressource."
 
-#: ckanext/recombinant/views.py:1483
+#: ckanext/recombinant/views.py:1485
 #, python-format
 msgid "Record %s not found for Organization %s"
 msgstr "L’enregistrement %s est introuvable pour l’organisation %s"
 
-#: ckanext/recombinant/views.py:1512
+#: ckanext/recombinant/views.py:1514
 msgid "updated"
 msgstr "mis à jour"
 
-#: ckanext/recombinant/views.py:1515
+#: ckanext/recombinant/views.py:1517
 msgid "created"
 msgstr "créé"
 
-#: ckanext/recombinant/views.py:1517
+#: ckanext/recombinant/views.py:1519
 msgid "deleted"
 msgstr "supprimé"
 
-#: ckanext/recombinant/views.py:1534 ckanext/recombinant/views.py:1567
+#: ckanext/recombinant/views.py:1536 ckanext/recombinant/views.py:1569
 msgid "This record already exists"
 msgstr "Cet enregistrement existe déjà."
 
-#: ckanext/recombinant/views.py:1549 ckanext/recombinant/views.py:2166
+#: ckanext/recombinant/views.py:1551 ckanext/recombinant/views.py:2168
 msgid "Invalid input syntax for type integer: {}"
 msgstr "Syntaxe d'entrée invalide pour le type entier : {}"
 
-#: ckanext/recombinant/views.py:1556 ckanext/recombinant/views.py:2169
+#: ckanext/recombinant/views.py:1558 ckanext/recombinant/views.py:2171
 msgid "Invalid input syntax for type integer"
 msgstr "Syntaxe d'entrée invalide pour le type entier"
 
-#: ckanext/recombinant/views.py:1561 ckanext/recombinant/views.py:1577
+#: ckanext/recombinant/views.py:1563 ckanext/recombinant/views.py:1579
 #, python-format
 msgid "Something went wrong, your record was not %s. Please contact support."
 msgstr ""
 "Une erreur s’est produite. Votre enregistrement n’a pas été %s. Veuillez "
 "communiquer avec le soutien technique."
 
-#: ckanext/recombinant/views.py:1594
+#: ckanext/recombinant/views.py:1596
 msgid "Cannot create revisions"
 msgstr "Impossible de créer des révisions"
 
-#: ckanext/recombinant/views.py:1604
+#: ckanext/recombinant/views.py:1606
 #, python-format
 msgid "Create Record form not supported for type %s"
 msgstr ""
 "Le formulaire de création d’enregistrement n’est pas pris en charge pour "
 "le type %s."
 
-#: ckanext/recombinant/views.py:1611
+#: ckanext/recombinant/views.py:1613
 msgid "Unauthorized to create a record for this resource"
 msgstr "Non autorisé à créer un enregistrement pour cette ressource"
 
-#: ckanext/recombinant/views.py:1667
+#: ckanext/recombinant/views.py:1669
 msgid "Draft record created"
 msgstr "Enregistrement provisoire créé"
 
-#: ckanext/recombinant/views.py:1669
+#: ckanext/recombinant/views.py:1671
 msgid "Record created"
 msgstr "Enregistrement créé"
 
-#: ckanext/recombinant/views.py:1705
+#: ckanext/recombinant/views.py:1707
 #, python-format
 msgid "Edit Record form not supported for type %s"
 msgstr ""
 "Le formulaire de modification d’enregistrement n’est pas pris en charge "
 "pour le type %s"
 
-#: ckanext/recombinant/views.py:1712
+#: ckanext/recombinant/views.py:1714
 msgid "Cannot edit revisions"
 msgstr ""
 
-#: ckanext/recombinant/views.py:1718
+#: ckanext/recombinant/views.py:1720
 msgid "Unauthorized to update a record for this resource"
 msgstr "Non autorisé à mettre à jour un enregistrement pour cette ressource"
 
-#: ckanext/recombinant/views.py:1745
+#: ckanext/recombinant/views.py:1747
 msgid "Multiple records found"
 msgstr "Plusieurs enregistrements ont été trouvés"
 
-#: ckanext/recombinant/views.py:1821
+#: ckanext/recombinant/views.py:1823
 #, python-format
 msgid "Record %s updated"
 msgstr "Dossier %s mis à jour"
 
-#: ckanext/recombinant/views.py:1909
+#: ckanext/recombinant/views.py:1911
 msgid "Access denied"
 msgstr "Accès refusé"
 
-#: ckanext/recombinant/views.py:1930
+#: ckanext/recombinant/views.py:1932
 msgid "Internal Server Error"
 msgstr "Erreur interne du serveur"
 
-#: ckanext/recombinant/views.py:1960
+#: ckanext/recombinant/views.py:1962
 msgid "Could not determine dataset to update."
 msgstr "Impossible de déterminer l'ensemble de données devant être mis à jour."
 
-#: ckanext/recombinant/views.py:1979
+#: ckanext/recombinant/views.py:1981
 msgid ""
 "Unable to regenerate the resources. Please contact <a "
 "href=\"mailto:{support}\">{support}</a> for assistance."
@@ -398,7 +413,7 @@ msgstr ""
 "Impossible de régénérer les ressources. Veuillez contacter <a "
 "href=\"mailto:{support}\">{support}</a> pour obtenir de l'aide."
 
-#: ckanext/recombinant/views.py:2042
+#: ckanext/recombinant/views.py:2044
 msgid ""
 "The server encountered a problem processing the file uploaded. Please try"
 " copying your data into the latest version of the template and uploading "
@@ -411,7 +426,7 @@ msgstr ""
 "persiste, envoyez votre fichier Excel à {support} afin que nous puissions"
 " faire enquête."
 
-#: ckanext/recombinant/views.py:2063
+#: ckanext/recombinant/views.py:2065
 msgid ""
 "Invalid sheet for this organization. Sheet must be labeled for {0}, but "
 "you supplied a sheet for {1}"
@@ -421,7 +436,7 @@ msgstr ""
 
 #: ckanext/recombinant/templates/snippets/stream.html:8
 #: ckanext/recombinant/templates/snippets/stream.html:12
-#: ckanext/recombinant/views.py:2137
+#: ckanext/recombinant/views.py:2139
 msgid "unknown"
 msgstr "inconnu"
 
@@ -432,31 +447,31 @@ msgstr "inconnu"
 #: ckanext/recombinant/templates/recombinant/snippets/display_card.html:40
 #: ckanext/recombinant/templates/recombinant/snippets/xls_base.html:28
 #: ckanext/recombinant/templates/recombinant/update_record.html:57
-#: ckanext/recombinant/views.py:2152 ckanext/recombinant/views.py:2240
+#: ckanext/recombinant/views.py:2154 ckanext/recombinant/views.py:2242
 msgid ":"
 msgstr " :"
 
-#: ckanext/recombinant/views.py:2171
+#: ckanext/recombinant/views.py:2173
 msgid "Sheet {0} Row {1}:"
 msgstr "Feuille {0} Rangée {1} :"
 
-#: ckanext/recombinant/views.py:2178
+#: ckanext/recombinant/views.py:2180
 msgid "Error while importing data: {0}"
 msgstr "Erreur lors de l’importation des données: {0}"
 
-#: ckanext/recombinant/views.py:2181
+#: ckanext/recombinant/views.py:2183
 msgid "The template uploaded is empty"
 msgstr "Le modèle que vous avez soumis est vide"
 
-#: ckanext/recombinant/views.py:2347
+#: ckanext/recombinant/views.py:2349
 msgid "Number required"
 msgstr "Nombre requis"
 
-#: ckanext/recombinant/views.py:2352
+#: ckanext/recombinant/views.py:2354
 msgid "Integer required"
 msgstr "Entier requis"
 
-#: ckanext/recombinant/views.py:2509
+#: ckanext/recombinant/views.py:2511
 #, python-format
 msgid "%s records do not support Revisions."
 msgstr "Les enregistrements de type %s ne prennent pas en charge les révisions."
@@ -914,27 +929,27 @@ msgstr "Original"
 msgid "Modified"
 msgstr "Modifié"
 
-#: ckanext/recombinant/templates/datastore/dictionary.html:23
+#: ckanext/recombinant/templates/datastore/dictionary.html:25
 msgid "Field {num}."
 msgstr "Champ {num}."
 
-#: ckanext/recombinant/templates/datastore/dictionary.html:25
+#: ckanext/recombinant/templates/datastore/dictionary.html:27
 msgid "Type Override"
 msgstr "Remplacement du type"
 
-#: ckanext/recombinant/templates/datastore/dictionary.html:33
+#: ckanext/recombinant/templates/datastore/dictionary.html:35
 msgid "English Label"
 msgstr "Label anglais"
 
-#: ckanext/recombinant/templates/datastore/dictionary.html:38
+#: ckanext/recombinant/templates/datastore/dictionary.html:40
 msgid "French Label"
 msgstr "Label français"
 
-#: ckanext/recombinant/templates/datastore/dictionary.html:43
+#: ckanext/recombinant/templates/datastore/dictionary.html:45
 msgid "English Description"
 msgstr "Description en anglais"
 
-#: ckanext/recombinant/templates/datastore/dictionary.html:48
+#: ckanext/recombinant/templates/datastore/dictionary.html:50
 msgid "French Description"
 msgstr "Description en français"
 
