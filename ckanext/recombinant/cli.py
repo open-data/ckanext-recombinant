@@ -36,12 +36,12 @@ from ckanext.recombinant.write_excel import excel_template
 from ckanext.recombinant.logic import _update_triggers
 from ckanext.recombinant.errors import RecombinantFieldError
 
-HAS_XLOADER = False
 try:
-    from ckanext.xloader.command import XloaderCmd
-    HAS_XLOADER = True
+    # type_ignore_reason: not in image stack
+    from ckanext.xloader.command import XloaderCmd  # type: ignore
+    HAS_XLOADER = True  # type: ignore
 except ImportError:
-    HAS_XLOADER = False
+    HAS_XLOADER = False  # type: ignore
 
 
 BOM = "\N{bom}"
@@ -943,7 +943,7 @@ def _load_one_csv_file(name: str, resource_name: str = '',
                     bad = int(err.error_dict['records_row'])  # type: ignore
                     bad_record_count += 1
                     # type_ignore_reason: incomplete typing
-                    if isinstance(err.error_dict['records'][0], dict):
+                    if isinstance(err.error_dict['records'][0], dict):  # type: ignore
                         error_count += sum(
                             len(v) for v in
                             err.error_dict['records'][0].values())  # type: ignore
@@ -1219,7 +1219,8 @@ def refresh_combined_resource_tables(resource_name: Optional[str] = None):
         resource_names = _expand_resource_names(resource_names, all_types=True)
     else:
         resource_names = [resource_name]
-    xloader_cmd = XloaderCmd()
+    # type_ignore_reason: checked with HAS_XLOADER
+    xloader_cmd = XloaderCmd()  # type: ignore
     for r in resource_names:
         chromo = get_chromo(r)
         if chromo.get('published_resource_id'):

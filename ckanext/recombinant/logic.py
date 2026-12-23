@@ -676,9 +676,11 @@ def recombinant_datastore_info(up_func: Action,
             'type': 'int',
             'info': {
                 'label_en': _id_field['label'],
-                'label_fr': fr.gettext(_id_field['label']),
+                # type_ignore_reason: _get_id_field_dict does not return dicts
+                'label_fr': fr.gettext(_id_field['label']),  # type: ignore
                 'notes_en': _id_field['description'],
-                'notes_fr': fr.gettext(_id_field['description']),
+                # type_ignore_reason: _get_id_field_dict does not return dicts
+                'notes_fr': fr.gettext(_id_field['description']),  # type: ignore
                 'type_override': 'int',
                 'datastore_type': 'serial primary key',
             },
