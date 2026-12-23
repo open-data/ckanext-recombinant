@@ -123,8 +123,8 @@ class RecombinantPlugin(p.SingletonPlugin, DefaultDatasetForm, DefaultTranslatio
             'recombinant_choice_fields': helpers.recombinant_choice_fields,
             'recombinant_show_package': helpers.recombinant_show_package,
             'recombinant_get_field': helpers.recombinant_get_field,
-            'recombinant_published_resource_chromo':
-                helpers.recombinant_published_resource_chromo,
+            'get_recombinant_chromo_by_resource_id':
+                helpers.get_recombinant_chromo_by_resource_id,
             'support_email_address':
                 helpers.support_email_address,
             'enable_datatable_editor':

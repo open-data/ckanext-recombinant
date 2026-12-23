@@ -2,7 +2,7 @@
 
 {%- block datatable_field_headers -%}
 
-  {% set chromo = h.recombinant_published_resource_chromo(resource.id) %}
+  {% set chromo = h.get_recombinant_chromo_by_resource_id(resource.id) %}
   {% if chromo %}
 
     {% set chromo_keyed = {} %}

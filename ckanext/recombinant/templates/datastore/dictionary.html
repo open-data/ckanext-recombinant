@@ -3,7 +3,7 @@
 {% import 'macros/form.html' as form %}
 
 {% block dictionary_form %}
-  {% set chromo = h.recombinant_published_resource_chromo(res.id) %}
+  {% set chromo = h.get_recombinant_chromo_by_resource_id(res.id) %}
   {% if chromo %}
     {% set ns = namespace(index=0) %}
     {% for recombinant_field in chromo.fields %}

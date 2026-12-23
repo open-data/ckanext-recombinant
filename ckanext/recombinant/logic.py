@@ -636,7 +636,7 @@ def recombinant_datastore_info(up_func: Action,
         resource_id = chromo['published_resource_id']
 
     info = up_func(context, dict(data_dict, id=resource_id))
-    chromo = h.recombinant_published_resource_chromo(resource_id)
+    chromo = h.get_recombinant_chromo_by_resource_id(resource_id)
     package_type = ''
     recombinant_resource_name = ''
     if not chromo:
@@ -784,7 +784,7 @@ def recombinant_datastore_search(up_func: Action,
     chromo = None
     try:
         UUID(resource_id)  # is a normal resource id
-        chromo = h.recombinant_published_resource_chromo(resource_id)
+        chromo = h.get_recombinant_chromo_by_resource_id(resource_id)
         if not chromo:
             return up_func(context, data_dict)
         # use recombinant datastore_info
