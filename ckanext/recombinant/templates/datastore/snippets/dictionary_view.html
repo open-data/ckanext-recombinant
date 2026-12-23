@@ -1,7 +1,7 @@
 {% ckan_extends %}
 
 {% block dictionary_view %}
-  {% set chromo = h.recombinant_published_resource_chromo(res.id) %}
+  {% set chromo = h.get_recombinant_chromo_by_resource_id(res.id) %}
   {% if chromo %}
     {% asset 'recombinant/main_css' %}
     <div class="module-content">

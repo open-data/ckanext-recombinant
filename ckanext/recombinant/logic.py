@@ -1,3 +1,5 @@
+import os
+import gettext
 from six import string_types
 from uuid import UUID, uuid5
 from ckan.plugins.toolkit import (
@@ -45,7 +47,7 @@ from ckanext.recombinant.errors import (
     format_trigger_error
 )
 from ckanext.recombinant.datatypes import datastore_type
-from ckanext.recombinant.helpers import _read_choices_file
+from ckanext.recombinant.helpers import _read_choices_file, _get_id_field_dict
 
 RECOMBINANT_UUID_NAMESPACE = UUID('7f3c2a91-8e64-4b5d-a0c7-91e2f6b834ad')
 
@@ -634,7 +636,7 @@ def recombinant_datastore_info(up_func: Action,
         resource_id = chromo['published_resource_id']
 
     info = up_func(context, dict(data_dict, id=resource_id))
-    chromo = h.recombinant_published_resource_chromo(resource_id)
+    chromo = h.get_recombinant_chromo_by_resource_id(resource_id)
     package_type = ''
     recombinant_resource_name = ''
     if not chromo:
@@ -657,9 +659,57 @@ def recombinant_datastore_info(up_func: Action,
     for field in chromo['fields']:
         keyed_chromo[field['datastore_id']] = field
 
+    if chromo['edit_using__id']:
+        _id_field = _get_id_field_dict()
+        i18n_dir = os.path.join(
+            os.path.dirname(__file__),
+            'i18n'
+        )
+        fr = gettext.translation(
+            'ckanext-recombinant',
+            localedir=i18n_dir,
+            languages=['fr'],
+            fallback=True
+        )
+        info['fields'] = [{
+            'id': '_id',
+            'type': 'int',
+            'info': {
+                'label_en': _id_field['label'],
+                # type_ignore_reason: _get_id_field_dict does not return dicts
+                'label_fr': fr.gettext(_id_field['label']),  # type: ignore
+                'notes_en': _id_field['description'],
+                # type_ignore_reason: _get_id_field_dict does not return dicts
+                'notes_fr': fr.gettext(_id_field['description']),  # type: ignore
+                'type_override': 'int',
+                'datastore_type': 'serial primary key',
+            },
+            'schema': {
+                'native_type': 'int',
+                'notnull': True,
+                'index_name': None,
+                'is_index': False,
+                'uniquekey': True,
+                'foreignkeys': False,
+            },
+        }] + info['fields']
+
+    datastore_text_types = []
+    geno = get_geno(chromo['dataset_type'])
+    if geno:
+        datastore_text_types = geno.get('datastore_text_types', [])
     for field in info.get('fields', []):
+        if field['id'] == '_id':
+            continue
         if field['id'] in keyed_chromo:
             field['type'] = keyed_chromo[field['id']].get('datastore_type')
+            # NOTE: important, XLoader expects type_override for sustaining
+            #       same data types when loading to the DataStore.
+            type_override = field.get('info', {}).get('type_override', '')
+            if not type_override:
+                type_override = field['type']
+            type_override = datastore_column_type(
+                type_override, datastore_text_types)
             field['info'] = {
                 'label_en': h.recombinant_language_text(
                     keyed_chromo[field['id']].get('label'), 'en'),
@@ -669,8 +719,8 @@ def recombinant_datastore_info(up_func: Action,
                     keyed_chromo[field['id']].get('description'), 'en'),
                 'notes_fr': h.recombinant_language_text(
                     keyed_chromo[field['id']].get('description'), 'fr'),
-                'type_override': field.get('info', {}).get('type_override', ''),
-                'datastore_type': field['type']
+                'type_override': type_override,
+                'datastore_type': type_override
             }
 
     return info
@@ -736,7 +786,15 @@ def recombinant_datastore_search(up_func: Action,
     chromo = None
     try:
         UUID(resource_id)  # is a normal resource id
-        return up_func(context, data_dict)
+        chromo = h.get_recombinant_chromo_by_resource_id(resource_id)
+        if not chromo:
+            return up_func(context, data_dict)
+        # use recombinant datastore_info
+        result = up_func(context, data_dict)
+        ds_info = get_action('datastore_info')({'ignore_auth': True},
+                                               {'resource_id': resource_id})
+        result['fields'] = ds_info['fields']
+        return result
     except ValueError:
         pass
     try:
@@ -745,8 +803,13 @@ def recombinant_datastore_search(up_func: Action,
         pass
     if not chromo or not chromo.get('published_resource_id'):
         return up_func(context, data_dict)  # no recombinant with that resource name
-    return up_func(context, dict(data_dict,
-                                 resource_id=chromo['published_resource_id']))
+    result = up_func(context, dict(data_dict,
+                                   resource_id=chromo['published_resource_id']))
+    # use recombinant datastore_info
+    ds_info = get_action('datastore_info')(
+        {'ignore_auth': True}, {'resource_id': chromo['published_resource_id']})
+    result['fields'] = ds_info['fields']
+    return result
 
 
 @chained_action

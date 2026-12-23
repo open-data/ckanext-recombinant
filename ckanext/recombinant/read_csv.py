@@ -73,6 +73,8 @@ def csv_data_batch(csv_path: str,
                     row_dict[f_id] = None
 
             for f in chromo['fields']:
+                if chromo['edit_using__id'] and f['datastore_id'] == '_id':
+                    continue
                 if f.get('published_resource_computed_field'):
                     row_dict.pop(f['datastore_id'], None)
 

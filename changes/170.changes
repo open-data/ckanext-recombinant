@@ -1,0 +1,1 @@
+Recombinant Schemas will now be fully used for DataStore field info. This happens with Recombinant Resources and Combined Resources, which will result in Combined Resources having the same datatypes in the database as the main Schemas.

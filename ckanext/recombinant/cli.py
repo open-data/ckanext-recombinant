@@ -15,6 +15,8 @@ from ckan.types import ErrorDict
 from ckanext.recombinant.types import RecombinantChromoDict
 
 from ckan.logic import ValidationError
+from ckan.plugins import plugin_loaded
+from ckan.plugins.toolkit import get_action
 from ckanapi import LocalCKAN, NotFound
 from ckanext.datastore.helpers import is_valid_field_name
 from ckanext.datastore.backend import DatastoreBackend
@@ -33,6 +35,13 @@ from ckanext.recombinant.read_csv import csv_data_batch
 from ckanext.recombinant.write_excel import excel_template
 from ckanext.recombinant.logic import _update_triggers
 from ckanext.recombinant.errors import RecombinantFieldError
+
+try:
+    # type_ignore_reason: not in image stack
+    from ckanext.xloader.command import XloaderCmd  # type: ignore
+    HAS_XLOADER = True  # type: ignore
+except ImportError:
+    HAS_XLOADER = False  # type: ignore
 
 
 BOM = "\N{bom}"
@@ -852,12 +861,17 @@ def _load_one_csv_file(name: str, resource_name: str = '',
         dynamic_fields += chromo['csv_org_extras']
     dynamic_fields += [f['datastore_id'] for f in chromo['fields'] if
                        f.get('published_resource_computed_field', False)]
-    if method == 'insert':
+    if method == 'insert' and not chromo['edit_using__id']:
         dynamic_fields.append('_id')
+    if '_id' in dynamic_fields and chromo['edit_using__id']:
+        dynamic_fields.remove('_id')
+    # always expect the _id column if inserting with edit_using__id
+    strict = chromo['edit_using__id'] and method == 'insert'
 
     with error_outputter(error_file, output_file_format) as write_error:
         for org_name, records in csv_data_batch(name, chromo,
-                                                ignore_fields=dynamic_fields):
+                                                ignore_fields=dynamic_fields,
+                                                strict=strict):
             if not org_name and not organization:
                 click.echo('could not find any org!')
                 return 1
@@ -869,7 +883,8 @@ def _load_one_csv_file(name: str, resource_name: str = '',
             results = lc.action.package_search(
                 q='type:%s AND organization:%s' % (dataset_type, org_name),
                 include_private=True,
-                rows=2)['results']
+                rows=2,
+                extras={'__RECOMBINANT_CONTEXT__': True})['results']
 
             if not results:
                 lc.action.recombinant_create(dataset_type=dataset_type,
@@ -877,7 +892,8 @@ def _load_one_csv_file(name: str, resource_name: str = '',
                 results = lc.action.package_search(
                     q='type:%s AND organization:%s' % (dataset_type, org_name),
                     include_private=True,
-                    rows=2)['results']
+                    rows=2,
+                    extras={'__RECOMBINANT_CONTEXT__': True})['results']
 
             if len(results) > 1:
                 click.echo('type:%s organization:%s multiple found!' % (
@@ -927,9 +943,13 @@ def _load_one_csv_file(name: str, resource_name: str = '',
                     bad = int(err.error_dict['records_row'])  # type: ignore
                     bad_record_count += 1
                     # type_ignore_reason: incomplete typing
-                    error_count += sum(
-                        len(v) for v in
-                        err.error_dict['records'][0].values())  # type: ignore
+                    if isinstance(err.error_dict['records'][0], dict):  # type: ignore
+                        error_count += sum(
+                            len(v) for v in
+                            err.error_dict['records'][0].values())  # type: ignore
+                    else:
+                        # generic psql errors
+                        error_count += len(err.error_dict['records'])  # type: ignore
 
                     # write errors to output
                     # type_ignore_reason: incomplete typing
@@ -1091,7 +1111,8 @@ def _remove_broken(target_datasets: List[str],
     for dtype in target_datasets:
         datasets = lc.action.package_search(q="type:%s" % dtype,
                                             include_private=True,
-                                            rows=5000)
+                                            rows=5000,
+                                            extras={'__RECOMBINANT_CONTEXT__': True})
         for d in datasets['results']:
             for r in d['resources']:
                 try:
@@ -1113,7 +1134,8 @@ def _run_triggers(target_datasets: List[str],
     for dtype in _expand_dataset_types(target_datasets, all_types):
         datasets = lc.action.package_search(q="type:%s" % dtype,
                                             include_private=True,
-                                            rows=5000)
+                                            rows=5000,
+                                            extras={'__RECOMBINANT_CONTEXT__': True})
         for d in datasets['results']:
             for r in d['resources']:
                 try:
@@ -1178,3 +1200,39 @@ def create_ref_tables():
     with backend._get_write_engine().begin() as connection:
         connection.execute(sa.text(queries))
     click.echo('Done!')
+
+
+@recombinant.command(short_help="Run XLoader for combined resources")
+@click.option('-r', '--resource-name', type=click.STRING,
+              help='A Recombinant resource name', required=False)
+def refresh_combined_resource_tables(resource_name: Optional[str] = None):
+    """
+    Runs combined resource IDs into the XLoader queue,
+    forcing table regeneration for any updated schemas.
+    """
+    if not HAS_XLOADER:
+        raise click.ClickException('XLoader is not installed')
+    if not plugin_loaded('xloader'):
+        raise click.ClickException('XLoader is installed, but not in active plugins')
+    resource_names = []
+    if resource_name is None:
+        resource_names = _expand_resource_names(resource_names, all_types=True)
+    else:
+        resource_names = [resource_name]
+    # type_ignore_reason: checked with HAS_XLOADER
+    xloader_cmd = XloaderCmd()  # type: ignore
+    for r in resource_names:
+        chromo = get_chromo(r)
+        if chromo.get('published_resource_id'):
+            click.echo('(%s): XLoadering resource ID "%s"' %
+                       (r, chromo['published_resource_id']))
+            try:
+                res_dict = get_action('resource_show')(
+                    {'ignore_auth': True}, {'id': chromo['published_resource_id']})
+            except NotFound:
+                click.echo('Resource "%s" does not exist. Skipping...' %
+                           chromo['published_resource_id'])
+                continue
+            user = get_action('get_site_user')({'ignore_auth': True}, {})
+            xloader_cmd._submit_resource(res_dict, user, sync=True,
+                                         force_table_regen=True)

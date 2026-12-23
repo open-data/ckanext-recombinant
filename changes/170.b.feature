@@ -1,0 +1,1 @@
+Added the `refresh-combined-resource-tables` sub-command to easily reload datastore tables for Combined Resources via XLoader. This is mainly to be used for changed datatypes so the Combined Resources get their datastore table datatypes updated.

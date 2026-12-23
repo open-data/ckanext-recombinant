@@ -2,7 +2,7 @@
 
 {%- block datatable_field_headers -%}
 
-  {% set chromo = h.recombinant_published_resource_chromo(resource.id) %}
+  {% set chromo = h.get_recombinant_chromo_by_resource_id(resource.id) %}
   {% if chromo %}
 
     {% set chromo_keyed = {} %}
@@ -11,7 +11,10 @@
                                                                   'label': recombinant_field.label}}) %}
     {% endfor %}
 
-    {%- set datadictionary_fields = h.datastore_dictionary(resource.id) -%}
+    {%- set _id_label = config['ckanext.recombinant._id.label'] -%}
+    {%- set _id_description = config['ckanext.recombinant._id.description'] -%}
+    {%- set _id_field_dict = {'id': '_id', 'type': 'int', 'info': {'label_en': _(_id_label), 'label_fr': _(_id_label), 'notes_en': _(_id_description), 'notes_fr': _(_id_description)}} -%}
+    {%- set datadictionary_fields = [_id_field_dict] + h.datastore_dictionary(resource.id) if chromo.edit_using__id and '_id' in chromo_keyed else h.datastore_dictionary(resource.id) -%}
 
     {% for field in datadictionary_fields %}
 

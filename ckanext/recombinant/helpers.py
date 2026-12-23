@@ -12,6 +12,7 @@ from ckanext.recombinant.types import (
     RecombinantDict
 )
 
+from ckan.model import Resource
 from ckan.plugins.toolkit import c, config
 from ckan.plugins.toolkit import _ as gettext
 import ckanapi
@@ -256,13 +257,21 @@ def recombinant_get_field(resource_name: str,
             return f
 
 
-def recombinant_published_resource_chromo(
+def get_recombinant_chromo_by_resource_id(
         res_id: str) -> Optional[RecombinantChromoDict]:
+    """
+    Attempts to get the chromo by a resource ID. First tries to get
+    the Combined Resource, then falls back to the Recombinant Resource.
+    """
     try:
         resource_name = get_published_resource_resource_name(res_id)
         return recombinant_get_chromo(resource_name)
     except RecombinantException:
+        pass
+    res_obj = Resource.get(res_id)
+    if not res_obj:
         return None
+    return recombinant_get_chromo(res_obj.name)
 
 
 def obfuscate_to_code_points(string: str,
